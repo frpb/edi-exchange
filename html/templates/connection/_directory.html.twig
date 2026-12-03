@@ -1,0 +1,35 @@
+{% set dir_value = dir.direction.vars.value ?: 'inbound' %}
+<div class="card mb-3 directory-item" data-direction="{{ dir_value }}">
+    <div class="card-body">
+        <div class="row g-3 align-items-start">
+            <div class="col-lg-3">
+                {{ form_label(dir.direction) }}
+                {{ form_widget(dir.direction, {attr: {class: 'direction-select'}}) }}
+                {{ form_errors(dir.direction) }}
+            </div>
+            <div class="col-lg-4">
+                {{ form_label(dir.remotePath, 'Remote-Verzeichnis') }}
+                <div class="input-group">
+                    <span class="input-group-text input-prefix remote-prefix" title="Remote-Root">/</span>
+                    {{ form_widget(dir.remotePath) }}
+                </div>
+                {{ form_errors(dir.remotePath) }}
+                <div class="form-text">Relativ zum Remote-Root, leer = Root selbst.</div>
+            </div>
+            <div class="col-lg-3">
+                {{ form_label(dir.localPath, 'Lokales Verzeichnis') }}
+                <div class="input-group">
+                    <span class="input-group-text input-prefix local-prefix" title="Lokales Root">/</span>
+                    {{ form_widget(dir.localPath) }}
+                </div>
+                {{ form_errors(dir.localPath) }}
+            </div>
+            <div class="col-lg-2 d-flex gap-2 align-items-start">
+                <div class="flex-grow-1">{{ form_row(dir.filePattern) }}</div>
+                <button type="button" class="btn btn-white btn-icon remove-directory text-danger" style="margin-top: 1.7rem" title="Verzeichnis entfernen"><i class="bi bi-trash"></i></button>
+            </div>
+            <div class="col-lg-6 inbound-only">{{ form_row(dir.remoteAfterDownload, {label: 'Auf dem Server nach dem Download'}) }}</div>
+            <div class="col-lg-6 outbound-only pt-lg-4">{{ form_row(dir.uploadWithTempName, {label_attr: {class: 'checkbox-switch'}}) }}</div>
+        </div>
+    </div>
+</div>

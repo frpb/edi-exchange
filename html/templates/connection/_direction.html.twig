@@ -1,0 +1,7 @@
+{% if direction %}
+    {% if direction.value == 'inbound' %}
+        <span class="dir dir-inbound"><i class="bi bi-cloud-arrow-down"></i> {{ short ?? false ? 'Ein' : 'Eingehend' }}</span>
+    {% else %}
+        <span class="dir dir-outbound"><i class="bi bi-cloud-arrow-up"></i> {{ short ?? false ? 'Aus' : 'Ausgehend' }}</span>
+    {% endif %}
+{% endif %}

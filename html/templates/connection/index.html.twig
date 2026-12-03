@@ -1,0 +1,80 @@
+{% extends 'base.html.twig' %}
+{% block title %}Verbindungen{% endblock %}
+{% block body %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Verbindungen</h1>
+        <p class="page-subtitle">Übersicht aller SFTP-Partner und der Übertragungen der letzten 24 Stunden.</p>
+    </div>
+    <a href="{{ path('connection_new') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Neue Verbindung</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3"><div class="card"><div class="kpi">
+        <div class="kpi-icon tone-gray"><i class="bi bi-hdd-network"></i></div>
+        <div><div class="kpi-value">{{ activeCount }}<span class="text-muted fs-6 fw-normal"> / {{ connections|length }}</span></div><div class="kpi-label">Aktive Verbindungen</div></div>
+    </div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="card"><div class="kpi">
+        <div class="kpi-icon tone-blue"><i class="bi bi-cloud-arrow-down"></i></div>
+        <div><div class="kpi-value">{{ stats.inbound }}</div><div class="kpi-label">Dateien empfangen (24 h)</div></div>
+    </div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="card"><div class="kpi">
+        <div class="kpi-icon tone-green"><i class="bi bi-cloud-arrow-up"></i></div>
+        <div><div class="kpi-value">{{ stats.outbound }}</div><div class="kpi-label">Dateien gesendet (24 h)</div></div>
+    </div></div></div>
+    <div class="col-sm-6 col-xl-3"><a class="card d-block text-reset" href="{{ path('log_index', {status: 'error'}) }}"><div class="kpi">
+        <div class="kpi-icon {{ failingCount or stats.errors ? 'tone-red' : 'tone-gray' }}"><i class="bi bi-exclamation-triangle"></i></div>
+        <div><div class="kpi-value">{{ stats.errors }}</div><div class="kpi-label">Fehler (24 h){% if failingCount %} · <span class="text-danger fw-medium">{{ failingCount }} Verbindung{{ failingCount > 1 ? 'en' }} gestört</span>{% endif %}</div></div>
+    </div></a></div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header"><h2 class="card-title"><i class="bi bi-hdd-network"></i> Alle Verbindungen</h2></div>
+    <div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Name</th><th>Server</th><th>Verzeichnisse</th><th>Intervall</th><th>Letzter Lauf</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for c in connections %}
+            <tr class="row-link" data-href="{{ path('connection_show', {id: c.id}) }}">
+                <td>
+                    <a href="{{ path('connection_show', {id: c.id}) }}" class="fw-semibold text-body">{{ c.name }}</a>
+                    <div class="small text-muted"><i class="bi bi-folder2"></i> {{ c.rootDirectory }}/</div>
+                </td>
+                <td class="small"><span class="text-muted">{{ c.username }}@</span>{{ c.host }}<span class="text-muted">:{{ c.port }}</span></td>
+                <td>
+                    <div class="flow-list">
+                    {% for d in c.directories %}
+                        <div class="d-flex align-items-center gap-2">{% include 'connection/_direction.html.twig' with {direction: d.direction, short: true} %}{% include 'connection/_flow.html.twig' %}</div>
+                    {% else %}
+                        <span class="text-muted small">–</span>
+                    {% endfor %}
+                    </div>
+                </td>
+                <td class="small text-nowrap">alle {{ c.intervalMinutes }} Min.</td>
+                <td class="small text-nowrap" title="{{ c.lastRunAt ? c.lastRunAt|date('d.m.Y H:i:s') }}">{{ c.lastRunAt|ago }}</td>
+                <td>
+                    {% include 'connection/_status.html.twig' with {connection: c} %}
+                    {% if c.lastStatus == 'error' and c.lastMessage %}<div class="small text-danger text-truncate mt-1" style="max-width: 16rem" title="{{ c.lastMessage }}">{{ c.lastMessage }}</div>{% endif %}
+                </td>
+                <td class="text-end"><a href="{{ path('connection_edit', {id: c.id}) }}" class="btn btn-white btn-icon btn-sm" title="Bearbeiten"><i class="bi bi-pencil"></i></a></td>
+            </tr>
+        {% else %}
+            <tr><td colspan="7" class="table-empty">
+                <i class="bi bi-hdd-network"></i>
+                Noch keine Verbindungen angelegt.
+                <div class="mt-3"><a href="{{ path('connection_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Erste Verbindung anlegen</a></div>
+            </td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title"><i class="bi bi-clock-history"></i> Letzte Aktivitäten</h2>
+        <a href="{{ path('log_index') }}" class="small">Gesamtes Protokoll <i class="bi bi-arrow-right"></i></a>
+    </div>
+    {% include 'connection/_logs.html.twig' %}
+</div>
+{% endblock %}

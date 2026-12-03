@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Tests\Controller;
+
+use App\Entity\EdiConnection;
+use App\Message\ProcessEdiConnection;
+use App\Service\SecretEncryptor;
+use App\Tests\DatabaseTrait;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Filesystem\Filesystem;
+
+class EdiConnectionControllerTest extends WebTestCase
+{
+    use DatabaseTrait;
+
+    private KernelBrowser $client;
+    private EntityManagerInterface $em;
+
+    protected function setUp(): void
+    {
+        $this->client = static::createClient();
+        $this->client->loginUser(static::getContainer()->get('security.user.provider.concrete.admin_users')->loadUserByIdentifier('admin'));
+        $this->em = static::getContainer()->get(EntityManagerInterface::class);
+        self::resetDatabase($this->em);
+        (new Filesystem())->remove(static::getContainer()->getParameter('kernel.project_dir').'/var/edi_test');
+    }
+
+    public function testLoginRequired(): void
+    {
+        $this->client->request('GET', '/logout');
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', '/');
+        self::assertResponseRedirects('/login');
+    }
+
+    public function testCreateConnection(): void
+    {
+        $crawler = $this->client->request('GET', '/connections/new');
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->selectButton('Verbindung anlegen')->form();
+        $form['edi_connection[name]'] = 'Partner Müller';
+        $form['edi_connection[host]'] = 'sftp.example.org';
+        $form['edi_connection[port]'] = '2222';
+        $form['edi_connection[username]'] = 'mueller';
+        $form['edi_connection[authType]'] = 'password';
+        $form['edi_connection[plainPassword]'] = 'sehrgeheim';
+        $form['edi_connection[rootDirectory]'] = 'mueller';
+        $form['edi_connection[intervalMinutes]'] = '10';
+        $form['edi_connection[timeoutSeconds]'] = '30';
+        $this->client->submit($form);
+
+        self::assertResponseRedirects();
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('h1', 'Partner Müller');
+
+        /** @var EdiConnection $c */
+        $c = $this->em->getRepository(EdiConnection::class)->findOneBy(['name' => 'Partner Müller']);
+        self::assertNotNull($c);
+        self::assertCount(2, $c->getDirectories());
+        self::assertStringNotContainsString('sehrgeheim', (string) $c->getPasswordEncrypted());
+        self::assertSame('sehrgeheim', static::getContainer()->get(SecretEncryptor::class)->decrypt($c->getPasswordEncrypted()));
+
+        $root = static::getContainer()->getParameter('kernel.project_dir').'/var/edi_test/mueller';
+        self::assertDirectoryExists($root.'/in/save');
+        self::assertDirectoryExists($root.'/out/save');
+
+        // Bearbeiten ohne Passwort -> Passwort bleibt erhalten
+        $crawler = $this->client->request('GET', '/connections/'.$c->getId().'/edit');
+        $form = $crawler->selectButton('Änderungen speichern')->form();
+        $form['edi_connection[intervalMinutes]'] = '15';
+        $this->client->submit($form);
+        self::assertResponseRedirects();
+        $this->em->clear();
+        $c = $this->em->find(EdiConnection::class, $c->getId());
+        self::assertSame(15, $c->getIntervalMinutes());
+        self::assertSame('sehrgeheim', static::getContainer()->get(SecretEncryptor::class)->decrypt($c->getPasswordEncrypted()));
+    }
+
+    public function testValidationRejectsTraversalAndMissingPassword(): void
+    {
+        $crawler = $this->client->request('GET', '/connections/new');
+        $form = $crawler->selectButton('Verbindung anlegen')->form();
+        $form['edi_connection[name]'] = 'Böse';
+        $form['edi_connection[host]'] = 'h';
+        $form['edi_connection[username]'] = 'u';
+        $form['edi_connection[authType]'] = 'password';
+        $form['edi_connection[rootDirectory]'] = '../etc';
+        $form['edi_connection[directories][0][localPath]'] = '../../x';
+        $this->client->submit($form);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('body', 'Bitte ein Passwort angeben.');
+        self::assertSelectorTextContains('body', 'Nur Buchstaben, Ziffern');
+        self::assertSame(0, $this->em->getRepository(EdiConnection::class)->count([]));
+    }
+
+    public function testRunNowDispatchesMessage(): void
+    {
+        $c = (new EdiConnection())->setName('x')->setHost('h')->setUsername('u')->setRootDirectory('x');
+        $this->em->persist($c);
+        $this->em->flush();
+
+        $crawler = $this->client->request('GET', '/connections/'.$c->getId());
+        $this->client->submit($crawler->selectButton('Jetzt ausführen')->form());
+        self::assertResponseRedirects();
+
+        $transport = static::getContainer()->get('messenger.transport.async');
+        $sent = $transport->getSent();
+        self::assertCount(1, $sent);
+        self::assertInstanceOf(ProcessEdiConnection::class, $sent[0]->getMessage());
+        self::assertTrue($sent[0]->getMessage()->force);
+    }
+}

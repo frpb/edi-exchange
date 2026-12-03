@@ -1,0 +1,9 @@
+.git
+.idea
+html/vendor
+html/var
+html/.env.local
+html/.env.*.local
+html/composer.phar
+html/public/test.php
+html/.phpunit.cache

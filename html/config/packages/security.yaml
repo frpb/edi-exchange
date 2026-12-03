@@ -1,0 +1,40 @@
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\InMemoryUser: 'auto'
+
+    providers:
+        admin_users:
+            memory:
+                users:
+                    '%env(ADMIN_USER)%': { password: '%env(ADMIN_PASSWORD_HASH)%', roles: ['ROLE_ADMIN'] }
+
+    firewalls:
+        dev:
+            pattern: ^/(_profiler(/|$)|(_wdt|assets|build|css)/)
+            security: false
+        main:
+            lazy: true
+            provider: admin_users
+            form_login:
+                login_path: app_login
+                check_path: app_login
+                default_target_path: connection_index
+                enable_csrf: true
+            # Schutz gegen Passwort-Raten: max. 5 Fehlversuche pro Minute
+            # (je Benutzername+IP und zusätzlich je IP)
+            login_throttling:
+                max_attempts: 5
+                interval: '1 minute'
+            logout:
+                path: app_logout
+                target: app_login
+                enable_csrf: true
+
+    access_control:
+        - { path: ^/login$, roles: PUBLIC_ACCESS }
+        - { path: ^/, roles: ROLE_ADMIN }
+
+when@test:
+    security:
+        password_hashers:
+            Symfony\Component\Security\Core\User\InMemoryUser: 'plaintext'

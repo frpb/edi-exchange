@@ -1,0 +1,6 @@
+{# Datenfluss eines Verzeichnisses: Quelle → Ziel #}
+{% if d.direction.value == 'inbound' %}
+    <span class="flow"><code>{{ d.fullRemotePath }}</code><i class="bi bi-arrow-right"></i><code>{{ d.localPath }}/</code></span>
+{% else %}
+    <span class="flow"><code>{{ d.localPath }}/</code><i class="bi bi-arrow-right"></i><code>{{ d.fullRemotePath }}</code></span>
+{% endif %}

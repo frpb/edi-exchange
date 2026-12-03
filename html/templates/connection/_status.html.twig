@@ -1,0 +1,9 @@
+{% if not connection.active %}
+    <span class="status status-idle">Inaktiv</span>
+{% elseif connection.lastStatus == 'success' %}
+    <span class="status status-ok">Aktiv</span>
+{% elseif connection.lastStatus == 'error' %}
+    <span class="status status-error">Fehler</span>
+{% else %}
+    <span class="status status-new">Noch nicht gelaufen</span>
+{% endif %}

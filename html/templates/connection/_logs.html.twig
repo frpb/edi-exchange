@@ -1,0 +1,31 @@
+{% set show_connection = show_connection ?? true %}
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+    <thead>
+    <tr>
+        <th>Zeit</th>
+        {% if show_connection %}<th>Verbindung</th>{% endif %}
+        <th>Richtung</th>
+        <th>Datei</th>
+        <th class="text-end">Größe</th>
+        <th>Status</th>
+        <th>Meldung</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for log in logs %}
+        <tr class="{{ log.status.value == 'error' ? 'log-row-error' }}" data-status="{{ log.status.value }}">
+            <td class="log-time" title="{{ log.createdAt|date('d.m.Y H:i:s') }}">{{ log.createdAt|date('d.m.Y') }}<br>{{ log.createdAt|date('H:i:s') }}</td>
+            {% if show_connection %}<td class="text-nowrap"><a href="{{ path('connection_show', {id: log.connection.id}) }}" class="fw-medium">{{ log.connection.name }}</a></td>{% endif %}
+            <td>{% include 'connection/_direction.html.twig' with {direction: log.direction, short: true} %}</td>
+            <td class="small fw-medium text-nowrap">{{ log.fileName ?? '–' }}</td>
+            <td class="text-end small text-nowrap text-muted">{{ log.fileSize|filesize }}</td>
+            <td>{% if log.status.value == 'success' %}<span class="status status-ok">OK</span>{% else %}<span class="status status-error">Fehler</span>{% endif %}</td>
+            <td class="small log-msg">{{ log.message }}</td>
+        </tr>
+    {% else %}
+        <tr><td colspan="{{ show_connection ? 7 : 6 }}" class="table-empty"><i class="bi bi-inbox"></i>Keine Einträge vorhanden.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>

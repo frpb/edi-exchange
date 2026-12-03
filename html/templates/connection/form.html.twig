@@ -1,0 +1,155 @@
+{% extends 'base.html.twig' %}
+{% form_theme form 'bootstrap_5_layout.html.twig' %}
+{% block title %}{{ connection.id ? 'Bearbeiten: ' ~ connection.name : 'Neue Verbindung' }}{% endblock %}
+{% block body %}
+<div class="page-header">
+    <div>
+        <nav aria-label="breadcrumb"><ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ path('connection_index') }}">Verbindungen</a></li>
+            {% if connection.id %}<li class="breadcrumb-item"><a href="{{ path('connection_show', {id: connection.id}) }}">{{ connection.name }}</a></li>{% endif %}
+            <li class="breadcrumb-item active">{{ connection.id ? 'Bearbeiten' : 'Neu' }}</li>
+        </ol></nav>
+        <h1 class="page-title">{{ connection.id ? 'Verbindung bearbeiten' : 'Neue Verbindung' }}</h1>
+    </div>
+</div>
+
+{{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
+{% if not form.vars.valid %}
+    <div class="alert alert-danger"><i class="bi bi-exclamation-octagon-fill"></i>
+        <div><strong>Bitte die markierten Felder prüfen.</strong>{{ form_errors(form) }}</div>
+    </div>
+{% endif %}
+
+<div class="row g-3">
+    <div class="col-xl-6">
+        <div class="card h-100">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-sliders"></i> Allgemein</h2></div>
+            <div class="card-body">
+                {{ form_row(form.name, {attr: {placeholder: 'z. B. Spedition Müller'}}) }}
+                {{ form_row(form.active, {label_attr: {class: 'checkbox-switch'}}) }}
+                <div class="row">
+                    <div class="col-sm-6">{{ form_row(form.intervalMinutes, {help: 'Wie oft abgerufen wird.'}) }}</div>
+                    <div class="col-sm-6">{{ form_row(form.timeoutSeconds, {help: 'Abbruch bei keiner Antwort.'}) }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="card h-100">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-shield-lock"></i> SFTP-Zugang</h2></div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-8">{{ form_row(form.host) }}</div>
+                    <div class="col-4">{{ form_row(form.port) }}</div>
+                </div>
+                {{ form_row(form.username) }}
+                {{ form_row(form.authType, {label_attr: {class: 'radio-inline'}}) }}
+                <div id="auth-password">{{ form_row(form.plainPassword) }}</div>
+                <div id="auth-key">
+                    {{ form_row(form.privateKey) }}
+                    {{ form_row(form.privateKeyPassphrase) }}
+                </div>
+                {{ form_row(form.hostKeyFingerprint, {attr: {class: 'font-monospace', placeholder: 'SHA256:…'}}) }}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header"><h2 class="card-title"><i class="bi bi-diagram-3"></i> Verzeichnisstruktur</h2></div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-lg-6">{{ form_row(form.remoteRootDirectory, {attr: {class: 'font-monospace'}}) }}</div>
+            <div class="col-lg-6">{{ form_row(form.rootDirectory, {attr: {class: 'font-monospace', placeholder: 'partner-mueller'}}) }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header">
+        <h2 class="card-title"><i class="bi bi-folder2-open"></i> Verzeichnisse</h2>
+        <button type="button" class="btn btn-sm btn-white" id="add-directory"><i class="bi bi-plus-lg"></i> Verzeichnis hinzufügen</button>
+    </div>
+    <div class="card-body">
+        <p class="form-section-hint">
+            <span class="dir dir-inbound"><i class="bi bi-cloud-arrow-down"></i> Eingehend</span> lädt Dateien vom Server in das lokale Verzeichnis,
+            <span class="dir dir-outbound"><i class="bi bi-cloud-arrow-up"></i> Ausgehend</span> sendet Dateien aus dem lokalen Verzeichnis.
+            Nach der Übertragung liegt jeweils eine Kopie mit Zeitstempel im Unterordner <code>save</code>. Fehlende Verzeichnisse werden automatisch angelegt.
+        </p>
+        <div id="directories" data-prototype="{{ include('connection/_directory.html.twig', {dir: form.directories.vars.prototype})|e('html_attr') }}" data-index="{{ form.directories|length > 0 ? form.directories|last.vars.name + 1 : 0 }}">
+            {% for dir in form.directories %}
+                {% include 'connection/_directory.html.twig' with {dir: dir} %}
+            {% endfor %}
+        </div>
+        <div id="directories-empty" class="table-empty border rounded-3" style="display: none"><i class="bi bi-folder-plus"></i>Noch keine Verzeichnisse. Über „Verzeichnis hinzufügen“ anlegen.</div>
+        {% do form.directories.setRendered %}
+    </div>
+</div>
+
+<div class="form-actions">
+    <a href="{{ connection.id ? path('connection_show', {id: connection.id}) : path('connection_index') }}" class="btn btn-white">Abbrechen</a>
+    <button class="btn btn-primary"><i class="bi bi-check-lg"></i> {{ connection.id ? 'Änderungen speichern' : 'Verbindung anlegen' }}</button>
+</div>
+{{ form_end(form) }}
+{% endblock %}
+
+{% block javascripts %}
+<script>
+(function () {
+    var container = document.getElementById('directories');
+    var empty = document.getElementById('directories-empty');
+    var remoteRoot = document.querySelector('[name$="[remoteRootDirectory]"]');
+    var localRoot = document.querySelector('[name$="[rootDirectory]"]');
+
+    // Präfixe zeigen, unter welchem Root ein Verzeichnis landet
+    function updatePrefixes() {
+        var r = (remoteRoot.value.trim() || '/').replace(/\/+$/, '') + '/';
+        var l = (localRoot.value.trim() || '…') + '/';
+        container.querySelectorAll('.remote-prefix').forEach(function (el) { el.textContent = r; });
+        container.querySelectorAll('.local-prefix').forEach(function (el) { el.textContent = l; });
+    }
+    function updateEmpty() {
+        empty.style.display = container.querySelector('.directory-item') ? 'none' : '';
+    }
+    function toggleDirection(item) {
+        var inbound = item.querySelector('.direction-select').value === 'inbound';
+        item.dataset.direction = inbound ? 'inbound' : 'outbound';
+        item.querySelector('.inbound-only').style.display = inbound ? '' : 'none';
+        item.querySelector('.outbound-only').style.display = inbound ? 'none' : '';
+    }
+    function bind(item) {
+        item.querySelector('.direction-select').addEventListener('change', function () { toggleDirection(item); });
+        item.querySelector('.remove-directory').addEventListener('click', function () { item.remove(); updateEmpty(); });
+        toggleDirection(item);
+    }
+    container.querySelectorAll('.directory-item').forEach(bind);
+
+    document.getElementById('add-directory').addEventListener('click', function () {
+        var index = parseInt(container.dataset.index, 10);
+        var tpl = document.createElement('template');
+        tpl.innerHTML = container.dataset.prototype.replace(/__name__/g, index).trim();
+        container.dataset.index = index + 1;
+        var item = tpl.content.firstElementChild;
+        container.appendChild(item);
+        bind(item);
+        updatePrefixes();
+        updateEmpty();
+        item.querySelector('[name$="[remotePath]"]').focus();
+    });
+
+    remoteRoot.addEventListener('input', updatePrefixes);
+    localRoot.addEventListener('input', updatePrefixes);
+    updatePrefixes();
+    updateEmpty();
+
+    function toggleAuth() {
+        var checked = document.querySelector('input[name$="[authType]"]:checked');
+        var key = checked && checked.value === 'key';
+        document.getElementById('auth-password').style.display = key ? 'none' : '';
+        document.getElementById('auth-key').style.display = key ? '' : 'none';
+    }
+    document.querySelectorAll('input[name$="[authType]"]').forEach(function (r) { r.addEventListener('change', toggleAuth); });
+    toggleAuth();
+})();
+</script>
+{% endblock %}

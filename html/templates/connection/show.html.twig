@@ -1,0 +1,148 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ connection.name }}{% endblock %}
+{% block body %}
+<div class="page-header">
+    <div>
+        <nav aria-label="breadcrumb"><ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ path('connection_index') }}">Verbindungen</a></li>
+            <li class="breadcrumb-item active">{{ connection.name }}</li>
+        </ol></nav>
+        <h1 class="page-title">{{ connection.name }} {% include 'connection/_status.html.twig' %}</h1>
+        <p class="page-subtitle"><i class="bi bi-hdd-network"></i> {{ connection.username }}@{{ connection.host }}:{{ connection.port }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <form method="post" action="{{ path('connection_test', {id: connection.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('test' ~ connection.id) }}">
+            <button class="btn btn-white"><i class="bi bi-plug"></i> Verbindung testen</button>
+        </form>
+        <form method="post" action="{{ path('connection_run', {id: connection.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('run' ~ connection.id) }}">
+            <button class="btn btn-white"><i class="bi bi-play-fill"></i> Jetzt ausführen</button>
+        </form>
+        <a href="{{ path('connection_edit', {id: connection.id}) }}" class="btn btn-primary"><i class="bi bi-pencil"></i> Bearbeiten</a>
+    </div>
+</div>
+
+{% if connection.lastStatus == 'error' and connection.lastMessage %}
+    <div class="alert alert-danger mb-4"><i class="bi bi-x-octagon-fill"></i>
+        <div><strong>Letzter Lauf fehlgeschlagen</strong> ({{ connection.lastRunAt|ago }})<pre class="flash-pre mt-1">{{ connection.lastMessage }}</pre></div>
+    </div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+    <div class="col-xl-4">
+        <div class="card h-100">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-info-circle"></i> Details</h2></div>
+            <div class="card-body">
+                <dl class="meta">
+                    <dt>Server</dt><dd>{{ connection.host }}:{{ connection.port }}</dd>
+                    <dt>Benutzer</dt><dd>{{ connection.username }}</dd>
+                    <dt>Anmeldung</dt><dd><i class="bi bi-{{ connection.authType.value == 'key' ? 'key' : 'asterisk' }} text-muted"></i> {{ connection.authType.label }}</dd>
+                    <dt>Remote-Root</dt><dd><code>{{ connection.remoteRootDirectory }}</code></dd>
+                    <dt>Lokales Root</dt><dd><code>{{ root }}</code></dd>
+                    <dt>Intervall</dt><dd>alle {{ connection.intervalMinutes }} Min.{% if not connection.active %} <span class="text-muted">(pausiert)</span>{% endif %}</dd>
+                    <dt>Timeout</dt><dd>{{ connection.timeoutSeconds }} s</dd>
+                    <dt>Host-Key</dt>
+                    <dd>
+                        {% if connection.hostKeyFingerprint %}
+                            <code class="d-inline-block text-break">{{ connection.hostKeyFingerprint }}</code>
+                            <form method="post" action="{{ path('connection_reset_hostkey', {id: connection.id}) }}" class="d-inline" onsubmit="return confirm('Host-Key wirklich zurücksetzen? Er wird beim nächsten Verbindungsaufbau neu übernommen.');">
+                                <input type="hidden" name="_token" value="{{ csrf_token('hostkey' ~ connection.id) }}">
+                                <button class="btn btn-link btn-sm p-0 ms-1 align-baseline">zurücksetzen</button>
+                            </form>
+                        {% else %}
+                            <span class="text-muted">wird beim ersten Verbinden übernommen</span>
+                        {% endif %}
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card h-100">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-activity"></i> Letzter Lauf</h2></div>
+            <div class="card-body">
+                <dl class="meta">
+                    <dt>Zeitpunkt</dt><dd>{% if connection.lastRunAt %}{{ connection.lastRunAt|ago }} <div class="small text-muted">{{ connection.lastRunAt|date('d.m.Y H:i:s') }}</div>{% else %}<span class="text-muted">noch nicht gelaufen</span>{% endif %}</dd>
+                    <dt>Ergebnis</dt><dd>
+                        {% if connection.lastStatus == 'success' %}<span class="status status-ok">Erfolgreich</span>
+                        {% elseif connection.lastStatus == 'error' %}<span class="status status-error">Fehlgeschlagen</span>
+                        {% else %}<span class="text-muted">–</span>{% endif %}
+                    </dd>
+                    <dt>Meldung</dt><dd class="log-msg small">{{ connection.lastMessage ?? '–' }}</dd>
+                    <dt>Angelegt</dt><dd class="small">{{ connection.createdAt|date('d.m.Y H:i') }}</dd>
+                    <dt>Geändert</dt><dd class="small">{{ connection.updatedAt|date('d.m.Y H:i') }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <h2 class="card-title"><i class="bi bi-folder2-open"></i> Verzeichnisse</h2>
+                <span class="small text-muted">{{ connection.directories|length }}</span>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for d in connection.directories %}
+                    <div class="list-group-item px-3 py-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            {% include 'connection/_direction.html.twig' with {direction: d.direction} %}
+                            <span class="small text-muted">Muster <code>{{ d.filePattern }}</code></span>
+                        </div>
+                        {% include 'connection/_flow.html.twig' %}
+                        <div class="small text-muted mt-2">
+                            {% if d.direction.value == 'inbound' %}
+                                <i class="bi bi-archive"></i> Kopie in <code>{{ d.localPath }}/save/</code> ·
+                                {% if d.remoteAfterDownload.value == 'delete' %}auf dem Server gelöscht{% else %}auf dem Server nach <code>{{ d.fullRemotePath|trim('/', 'right') }}/save/</code> verschoben{% endif %}
+                            {% else %}
+                                <i class="bi bi-archive"></i> danach lokal nach <code>{{ d.localPath }}/save/</code>{% if d.uploadWithTempName %} · Upload als <code>.part</code>{% endif %}
+                            {% endif %}
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="list-group-item table-empty"><i class="bi bi-folder-x"></i>Keine Verzeichnisse hinterlegt.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">
+        <h2 class="card-title"><i class="bi bi-journal-text"></i> Protokoll</h2>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Filter">
+            <input type="radio" class="btn-check" name="log-filter" id="lf-all" value="" checked>
+            <label class="btn btn-white" for="lf-all">Alle</label>
+            <input type="radio" class="btn-check" name="log-filter" id="lf-error" value="error">
+            <label class="btn btn-white" for="lf-error">Nur Fehler</label>
+        </div>
+    </div>
+    <div id="connection-logs">{% include 'connection/_logs.html.twig' with {show_connection: false} %}</div>
+</div>
+
+<div class="card border-danger-subtle">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="fw-semibold">Verbindung löschen</div>
+            <div class="small text-muted">Konfiguration und Protokoll werden entfernt. Lokale Dateien bleiben erhalten.</div>
+        </div>
+        <form method="post" action="{{ path('connection_delete', {id: connection.id}) }}" onsubmit="return confirm('Verbindung „{{ connection.name|e('js') }}“ wirklich löschen?');">
+            <input type="hidden" name="_token" value="{{ csrf_token('delete' ~ connection.id) }}">
+            <button class="btn btn-outline-danger"><i class="bi bi-trash"></i> Löschen</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+document.querySelectorAll('input[name="log-filter"]').forEach(function (radio) {
+    radio.addEventListener('change', function () {
+        var only = this.value;
+        document.querySelectorAll('#connection-logs tbody tr[data-status]').forEach(function (row) {
+            row.style.display = !only || row.dataset.status === only ? '' : 'none';
+        });
+    });
+});
+</script>
+{% endblock %}

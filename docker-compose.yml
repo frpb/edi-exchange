@@ -1,0 +1,113 @@
+# EDI-SFTP Docker-Stack: Website (Apache/PHP 8.4) + Messenger-Worker + Scheduler + MySQL 8.4
+#
+# Läuft ohne Konfiguration:
+#   docker compose up -d --build      (oder in Portainer: Stacks -> Add stack -> Repository)
+#
+# Beim ersten Start werden DB-Passwörter, Schlüssel und das Admin-Passwort automatisch erzeugt.
+# Das Admin-Passwort steht im Log des Containers "init" (Portainer: Container -> init -> Logs).
+#
+# Optionale Umgebungsvariablen (in Portainer unter "Environment variables"):
+#   EDI_DATA_PATH   Host-Pfad des EDI-Laufwerks          (Standard: /mnt/edi, wird bei Bedarf angelegt)
+#   HTTP_PORT       Port der Weboberfläche               (Standard: 8080)
+#   ADMIN_PASSWORD  eigenes Admin-Passwort statt des erzeugten
+#   EDI_KEY         bestehenden Verschlüsselungsschlüssel übernehmen (nur beim allerersten Start)
+#   EDI_DATA_MARKER Datei, die im EDI-Laufwerk liegen muss, z. B. .edi-volume
+
+name: edi-sftp
+
+x-app: &app
+  build: .
+  image: edi-sftp-app:latest
+  # Bei jedem (Re-)Deploy neu aus dem Repo bauen (Portainer/GitOps)
+  pull_policy: build
+  restart: unless-stopped
+  environment: &app-env
+    APP_ENV: prod
+    APP_DEBUG: "0"
+    MESSENGER_TRANSPORT_DSN: doctrine://default?auto_setup=0
+    EDI_DATA_DIR: /data/edi
+    EDI_DATA_MARKER: ${EDI_DATA_MARKER:-}
+    ADMIN_USER: admin
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    DEFAULT_URI: http://localhost:${HTTP_PORT:-8080}
+    TZ: Europe/Berlin
+  volumes:
+    - secrets:/secrets
+    - ${EDI_DATA_PATH:-/mnt/edi}:/data/edi
+    - app_log:/var/www/app/var/log
+  depends_on:
+    database:
+      condition: service_healthy
+
+services:
+  # Erzeugt beim ersten Start alle Zugangsdaten und beendet sich danach.
+  init:
+    build: .
+    image: edi-sftp-app:latest
+    pull_policy: build
+    command: ["init-secrets"]
+    restart: "no"
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      EDI_KEY: ${EDI_KEY:-}
+    volumes:
+      - secrets:/secrets
+
+  # Website (Apache + PHP). Führt beim Start die Datenbank-Migrationen aus.
+  web:
+    <<: *app
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@file_get_contents(\"http://127.0.0.1/login\") === false ? 1 : 0);'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
+  # Führt die SFTP-Übertragungen aus (Transport "async").
+  worker:
+    <<: *app
+    user: www-data
+    command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=256M", "-v"]
+    depends_on:
+      web:
+        condition: service_healthy
+
+  # Symfony Scheduler: prüft jede Minute, welche Verbindungen fällig sind. Nur EINE Instanz betreiben!
+  scheduler:
+    <<: *app
+    user: www-data
+    command: ["php", "bin/console", "messenger:consume", "scheduler_default", "--time-limit=3600", "-v"]
+    depends_on:
+      web:
+        condition: service_healthy
+
+  database:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: edi_server
+      MYSQL_USER: edi
+      MYSQL_PASSWORD_FILE: /secrets/mysql_password
+      MYSQL_ROOT_PASSWORD_FILE: /secrets/mysql_root_password
+      TZ: Europe/Berlin
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    healthcheck:
+      # "ping" ist auch ohne Passwort erfolgreich, sobald der Server läuft
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    volumes:
+      - database_data:/var/lib/mysql
+      - secrets:/secrets:ro
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+volumes:
+  database_data:
+  secrets:
+  app_log:

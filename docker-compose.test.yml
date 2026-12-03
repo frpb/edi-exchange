@@ -1,0 +1,10 @@
+# Optionaler Test-SFTP-Server zum Ausprobieren:
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+# Verbindung in der Oberfläche: Host "sftp-test", Port 22, Benutzer "edi", Passwort "edi",
+# Verzeichnisse upload/in und upload/out
+services:
+  sftp-test:
+    image: atmoz/sftp:alpine
+    command: edi:edi:1001::upload/in,upload/out
+    ports:
+      - "2222:22"

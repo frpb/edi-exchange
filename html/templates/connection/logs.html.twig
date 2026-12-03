@@ -1,0 +1,39 @@
+{% extends 'base.html.twig' %}
+{% block title %}Protokoll{% endblock %}
+{% block body %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Protokoll</h1>
+        <p class="page-subtitle">Alle Übertragungen und Meldungen, neueste zuerst (max. 500 Einträge).</p>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-bar">
+        <div class="input-group search">
+            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+            <input type="search" name="q" value="{{ filter.q }}" class="form-control" placeholder="Datei oder Meldung suchen…">
+        </div>
+        <select name="connection" class="form-select" onchange="this.form.submit()">
+            <option value="">Alle Verbindungen</option>
+            {% for c in connections %}<option value="{{ c.id }}" {{ filter.connection == c.id ? 'selected' }}>{{ c.name }}</option>{% endfor %}
+        </select>
+        <select name="status" class="form-select" onchange="this.form.submit()">
+            <option value="">Alle Status</option>
+            <option value="success" {{ filter.status and filter.status.value == 'success' ? 'selected' }}>OK</option>
+            <option value="error" {{ filter.status and filter.status.value == 'error' ? 'selected' }}>Fehler</option>
+        </select>
+        <select name="direction" class="form-select" onchange="this.form.submit()">
+            <option value="">Alle Richtungen</option>
+            <option value="inbound" {{ filter.direction and filter.direction.value == 'inbound' ? 'selected' }}>Eingehend</option>
+            <option value="outbound" {{ filter.direction and filter.direction.value == 'outbound' ? 'selected' }}>Ausgehend</option>
+        </select>
+        <button class="btn btn-white"><i class="bi bi-funnel"></i> Filtern</button>
+        {% if filter.connection or filter.status or filter.direction or filter.q %}
+            <a href="{{ path('log_index') }}" class="btn btn-link btn-sm text-muted">Zurücksetzen</a>
+        {% endif %}
+        <span class="ms-auto small text-muted">{{ logs|length }} Einträge</span>
+    </form>
+    {% include 'connection/_logs.html.twig' %}
+</div>
+{% endblock %}
