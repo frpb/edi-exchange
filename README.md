@@ -63,7 +63,7 @@ ist der Standard und muss nicht geändert werden.
 | Service     | Aufgabe                                                              |
 |-------------|----------------------------------------------------------------------|
 | `init`      | erzeugt beim ersten Start alle Zugangsdaten und beendet sich         |
-| `web`       | Website (Apache/PHP 8.4) auf Port 8080, führt die DB-Migrationen aus |
+| `web`       | Website (Apache/PHP 8.4) auf Port 8470, führt die DB-Migrationen aus |
 | `worker`    | Messenger-Worker für die SFTP-Übertragungen                          |
 | `scheduler` | Symfony Scheduler, prüft jede Minute, welche Verbindungen fällig sind |
 | `database`  | MySQL 8.4 (nicht von außen erreichbar)                               |
@@ -74,7 +74,7 @@ Beim ersten Start erzeugt der Container `init` zufällige DB-Passwörter, Schlü
 Sie liegen im Docker-Volume `secrets` und bleiben bei jedem Neustart oder Redeploy erhalten.
 Das Admin-Passwort steht im Log von `init`:
 
-- Portainer: *Containers → edi-sftp-init-1 → Logs*
+- Portainer: *Containers → edi-init → Logs*
 - Konsole: `docker compose logs init`
 
 Benutzer ist `admin`.
@@ -92,7 +92,7 @@ Alles hat sinnvolle Standardwerte. Wer etwas ändern will, setzt in Portainer un
 | Variable          | Bedeutung                                                         | Standard   |
 |-------------------|-------------------------------------------------------------------|------------|
 | `EDI_DATA_PATH`   | Host-Pfad des EDI-Laufwerks                                       | `/mnt/edi` |
-| `HTTP_PORT`       | Port der Weboberfläche                                            | `8080`     |
+| `HTTP_PORT`       | Port der Weboberfläche                                            | `8470`     |
 | `ADMIN_PASSWORD`  | eigenes Admin-Passwort statt des erzeugten                        | –          |
 | `EDI_KEY`         | bestehenden `EDI_ENCRYPTION_KEY` übernehmen (nur beim 1. Start)   | zufällig   |
 | `EDI_DATA_MARKER` | Datei, die im Laufwerk liegen muss (z. B. `.edi-volume`), sonst starten die Container nicht | – |

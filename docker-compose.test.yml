@@ -4,6 +4,7 @@
 # Verzeichnisse upload/in und upload/out
 services:
   sftp-test:
+    container_name: edi-sftp-test
     image: atmoz/sftp:alpine
     command: edi:edi:1001::upload/in,upload/out
     ports:
