@@ -32,8 +32,8 @@
         {% if filter.connection or filter.status or filter.direction or filter.q %}
             <a href="{{ path('log_index') }}" class="btn btn-link btn-sm text-muted">Zurücksetzen</a>
         {% endif %}
-        <span class="ms-auto small text-muted">{{ logs|length }} Einträge</span>
+        <span class="ms-auto small text-muted" data-live="log-count">{{ logs|length }} Einträge</span>
     </form>
-    {% include 'connection/_logs.html.twig' %}
+    <div data-live="logs">{% include 'connection/_logs.html.twig' %}</div>
 </div>
 {% endblock %}

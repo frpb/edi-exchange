@@ -7,7 +7,7 @@
             <li class="breadcrumb-item"><a href="{{ path('connection_index') }}">Verbindungen</a></li>
             <li class="breadcrumb-item active">{{ connection.name }}</li>
         </ol></nav>
-        <h1 class="page-title">{{ connection.name }} {% include 'connection/_status.html.twig' %}</h1>
+        <h1 class="page-title">{{ connection.name }} <span data-live="status">{% include 'connection/_status.html.twig' %}</span></h1>
         <p class="page-subtitle"><i class="bi bi-hdd-network"></i> {{ connection.username }}@{{ connection.host }}:{{ connection.port }}</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
@@ -23,11 +23,13 @@
     </div>
 </div>
 
+<div data-live="last-error">
 {% if connection.lastStatus == 'error' and connection.lastMessage %}
     <div class="alert alert-danger mb-4"><i class="bi bi-x-octagon-fill"></i>
         <div><strong>Letzter Lauf fehlgeschlagen</strong> ({{ connection.lastRunAt|ago }})<pre class="flash-pre mt-1">{{ connection.lastMessage }}</pre></div>
     </div>
 {% endif %}
+</div>
 
 <div class="row g-3 mb-4">
     <div class="col-xl-4">
@@ -61,7 +63,7 @@
     <div class="col-xl-4">
         <div class="card h-100">
             <div class="card-header"><h2 class="card-title"><i class="bi bi-activity"></i> Letzter Lauf</h2></div>
-            <div class="card-body">
+            <div class="card-body" data-live="last-run">
                 <dl class="meta">
                     <dt>Zeitpunkt</dt><dd>{% if connection.lastRunAt %}{{ connection.lastRunAt|ago }} <div class="small text-muted">{{ connection.lastRunAt|date('d.m.Y H:i:s') }}</div>{% else %}<span class="text-muted">noch nicht gelaufen</span>{% endif %}</dd>
                     <dt>Ergebnis</dt><dd>
@@ -117,7 +119,7 @@
             <label class="btn btn-white" for="lf-error">Nur Fehler</label>
         </div>
     </div>
-    <div id="connection-logs">{% include 'connection/_logs.html.twig' with {show_connection: false} %}</div>
+    <div id="connection-logs" data-live="connection-logs">{% include 'connection/_logs.html.twig' with {show_connection: false} %}</div>
 </div>
 
 <div class="card border-danger-subtle">
@@ -136,13 +138,17 @@
 
 {% block javascripts %}
 <script>
-document.querySelectorAll('input[name="log-filter"]').forEach(function (radio) {
-    radio.addEventListener('change', function () {
-        var only = this.value;
-        document.querySelectorAll('#connection-logs tbody tr[data-status]').forEach(function (row) {
-            row.style.display = !only || row.dataset.status === only ? '' : 'none';
-        });
+function applyLogFilter() {
+    var checked = document.querySelector('input[name="log-filter"]:checked');
+    var only = checked ? checked.value : '';
+    document.querySelectorAll('#connection-logs tbody tr[data-status]').forEach(function (row) {
+        row.style.display = !only || row.dataset.status === only ? '' : 'none';
     });
+}
+document.querySelectorAll('input[name="log-filter"]').forEach(function (radio) {
+    radio.addEventListener('change', applyLogFilter);
 });
+// Filter nach jeder Live-Aktualisierung erneut anwenden
+document.addEventListener('live:updated', applyLogFilter);
 </script>
 {% endblock %}

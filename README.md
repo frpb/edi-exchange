@@ -1,5 +1,7 @@
 # EDI SFTP
 
+[![Spenden mit PayPal](https://img.shields.io/badge/Spenden-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/DEINNAME)
+
 Symfony-7.4-Anwendung zur Verwaltung von EDI-Partnern mit SFTP-Zugang.
 Über eine Weboberfläche werden Verbindungen mit ein- und ausgehenden Verzeichnissen gepflegt;
 Symfony Scheduler und Messenger holen die Daten regelmäßig ab bzw. liefern sie aus.
@@ -38,7 +40,15 @@ Gleichnamige Dateien in `save/` bzw. im Eingangsverzeichnis werden nie überschr
 **Sicherheit**
 - Passwörter, Private Keys und Passphrasen werden mit libsodium verschlüsselt in der Datenbank gespeichert (`EDI_ENCRYPTION_KEY`).
 - Host-Key-Prüfung: Der SHA256-Fingerprint wird beim ersten Verbinden übernommen (oder vorab eingetragen) und danach bei jedem Verbindungsaufbau geprüft.
-- Die Oberfläche ist per Login geschützt. Benutzer liegen in der Datenbank, jeder kann sein Passwort selbst ändern.
+- Übersicht, Verbindungsdetails und Protokoll aktualisieren sich alle 10 Sekunden im Hintergrund
+  (pausiert bei inaktivem Tab, abschaltbar über den Schalter „Live“ unten rechts).
+- Die Oberfläche ist per Login geschützt (alle Seiten außer `/login` erfordern Anmeldung). Benutzer liegen in der Datenbank, jeder kann sein Passwort selbst ändern.
+- Schutz gegen Passwort-Raten (max. 5 Fehlversuche/Minute), CSRF-Schutz für Login, Logout und alle Formulare.
+- Session-Cookie `HttpOnly`, `SameSite=Lax`, bei HTTPS automatisch `Secure`; Session läuft nach 8 h Inaktivität ab.
+- Apache sendet Sicherheits-Header (X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, HSTS bei HTTPS),
+  versteckt seine Version und liefert keine versteckten Dateien (`.env`, `.git`, …) aus.
+- **HTTPS:** Der Stack selbst spricht nur HTTP. Für den Zugriff von außen einen Reverse Proxy mit TLS davorschalten
+  (z. B. Nginx Proxy Manager oder Traefik). Proxies im Docker-Netz werden automatisch erkannt (`TRUSTED_PROXIES`).
 
 ## Aufbau des Repos
 
@@ -176,3 +186,11 @@ EDI_TEST_SFTP=127.0.0.1:2222:edi:edi php bin/phpunit
 | `LOCK_DSN`               | Lock-Store; in Docker PostgreSQL-Advisory-Locks                    |
 
 Zusätzlich schreibt der Monolog-Kanal `edi` ein rotierendes Protokoll nach `var/log/edi.log`.
+
+## Unterstützen
+
+Dir gefällt das Projekt und es spart dir Arbeit? Über eine kleine Spende freue ich mich sehr:
+
+[![Spenden mit PayPal](https://img.shields.io/badge/Spenden-PayPal-00457C?logo=paypal&logoColor=white&style=for-the-badge)](https://paypal.me/DEINNAME)
+
+Vielen Dank! ❤️

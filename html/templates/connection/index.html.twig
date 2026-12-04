@@ -9,7 +9,7 @@
     <a href="{{ path('connection_new') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Neue Verbindung</a>
 </div>
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4" data-live="kpis">
     <div class="col-sm-6 col-xl-3"><div class="card"><div class="kpi">
         <div class="kpi-icon tone-gray"><i class="bi bi-hdd-network"></i></div>
         <div><div class="kpi-value">{{ activeCount }}<span class="text-muted fs-6 fw-normal"> / {{ connections|length }}</span></div><div class="kpi-label">Aktive Verbindungen</div></div>
@@ -33,7 +33,7 @@
     <div class="table-responsive">
     <table class="table table-hover align-middle">
         <thead><tr><th>Name</th><th>Server</th><th>Verzeichnisse</th><th>Intervall</th><th>Letzter Lauf</th><th>Status</th><th></th></tr></thead>
-        <tbody>
+        <tbody data-live="connections">
         {% for c in connections %}
             <tr class="row-link" data-href="{{ path('connection_show', {id: c.id}) }}">
                 <td>
@@ -75,6 +75,6 @@
         <h2 class="card-title"><i class="bi bi-clock-history"></i> Letzte Aktivitäten</h2>
         <a href="{{ path('log_index') }}" class="small">Gesamtes Protokoll <i class="bi bi-arrow-right"></i></a>
     </div>
-    {% include 'connection/_logs.html.twig' %}
+    <div data-live="recent-logs">{% include 'connection/_logs.html.twig' %}</div>
 </div>
 {% endblock %}

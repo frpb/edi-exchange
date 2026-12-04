@@ -2,11 +2,19 @@
 framework:
     secret: '%env(APP_SECRET)%'
 
-    # Note that the session will be started ONLY if you read or write from it.
-    session: true
+    # Session-Cookie absichern: nicht per JavaScript lesbar, nur Same-Site,
+    # über HTTPS automatisch "Secure". Nach 8 Stunden Inaktivität verfällt die Session.
+    session:
+        cookie_httponly: true
+        cookie_samesite: lax
+        cookie_secure: auto
+        cookie_lifetime: 0
+        gc_maxlifetime: 28800
 
-    #esi: true
-    #fragments: true
+    # Hinter einem Reverse Proxy (z. B. Nginx Proxy Manager, Traefik) mit HTTPS:
+    # X-Forwarded-* aus privaten Netzen vertrauen, damit Symfony HTTPS erkennt.
+    trusted_proxies: '%env(TRUSTED_PROXIES)%'
+    trusted_headers: ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-forwarded-port', 'x-forwarded-prefix']
 
 when@test:
     framework:

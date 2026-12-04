@@ -20,6 +20,7 @@ RUN docker-php-ext-install -j"$(nproc)" pdo_mysql opcache pcntl \
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY docker/php/php.ini /usr/local/etc/php/conf.d/zz-app.ini
 COPY docker/apache/vhost.conf /etc/apache2/sites-available/000-default.conf
+COPY docker/apache/security.conf /etc/apache2/conf-enabled/zz-security.conf
 COPY docker/entrypoint.sh /usr/local/bin/app-entrypoint
 RUN chmod +x /usr/local/bin/app-entrypoint
 

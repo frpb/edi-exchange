@@ -14,7 +14,7 @@
     </thead>
     <tbody>
     {% for log in logs %}
-        <tr class="{{ log.status.value == 'error' ? 'log-row-error' }}" data-status="{{ log.status.value }}">
+        <tr class="{{ log.status.value == 'error' ? 'log-row-error' }}" data-status="{{ log.status.value }}" data-log-id="{{ log.id }}">
             <td class="log-time" title="{{ log.createdAt|date('d.m.Y H:i:s') }}">{{ log.createdAt|date('d.m.Y') }}<br>{{ log.createdAt|date('H:i:s') }}</td>
             {% if show_connection %}<td class="text-nowrap"><a href="{{ path('connection_show', {id: log.connection.id}) }}" class="fw-medium">{{ log.connection.name }}</a></td>{% endif %}
             <td>{% include 'connection/_direction.html.twig' with {direction: log.direction, short: true} %}</td>
