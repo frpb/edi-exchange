@@ -9,7 +9,7 @@
 # Optionale Umgebungsvariablen (in Portainer unter "Environment variables"):
 #   EDI_DATA_PATH   Host-Pfad des EDI-Laufwerks          (Standard: /mnt/edi, wird bei Bedarf angelegt)
 #   HTTP_PORT       Port der Weboberfläche               (Standard: 8470)
-#   ADMIN_PASSWORD  eigenes Admin-Passwort statt des erzeugten
+#   ADMIN_PASSWORD  Start-Passwort des ersten Admins statt des erzeugten (danach in der Oberfläche änderbar)
 #   EDI_KEY         bestehenden Verschlüsselungsschlüssel übernehmen (nur beim allerersten Start)
 #   EDI_DATA_MARKER Datei, die im EDI-Laufwerk liegen muss, z. B. .edi-volume
 

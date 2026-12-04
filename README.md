@@ -38,7 +38,7 @@ Gleichnamige Dateien in `save/` bzw. im Eingangsverzeichnis werden nie überschr
 **Sicherheit**
 - Passwörter, Private Keys und Passphrasen werden mit libsodium verschlüsselt in der Datenbank gespeichert (`EDI_ENCRYPTION_KEY`).
 - Host-Key-Prüfung: Der SHA256-Fingerprint wird beim ersten Verbinden übernommen (oder vorab eingetragen) und danach bei jedem Verbindungsaufbau geprüft.
-- Die Oberfläche ist per HTTP Basic Auth geschützt (`ADMIN_USER` / `ADMIN_PASSWORD_HASH`).
+- Die Oberfläche ist per Login geschützt. Benutzer liegen in der Datenbank, jeder kann sein Passwort selbst ändern.
 
 ## Aufbau des Repos
 
@@ -77,7 +77,15 @@ Das Admin-Passwort steht im Log von `init`:
 - Portainer: *Containers → edi-init → Logs*
 - Konsole: `docker compose logs init`
 
-Benutzer ist `admin`.
+Benutzer ist `admin`. Das Passwort kannst du danach jederzeit in der Oberfläche ändern
+(Schlüssel-Symbol unten links neben dem Benutzernamen, Seite *Passwort ändern*).
+
+Die Benutzer liegen in der Datenbank (Tabelle `app_user`). Passwort vergessen oder weiteren Benutzer anlegen:
+
+```bash
+docker exec -it edi-web php bin/console app:user:password admin            # Passwort neu setzen
+docker exec -it edi-web php bin/console app:user:password max --create     # neuen Benutzer anlegen
+```
 
 ### EDI-Laufwerk
 
@@ -93,7 +101,7 @@ Alles hat sinnvolle Standardwerte. Wer etwas ändern will, setzt in Portainer un
 |-------------------|-------------------------------------------------------------------|------------|
 | `EDI_DATA_PATH`   | Host-Pfad des EDI-Laufwerks                                       | `/mnt/edi` |
 | `HTTP_PORT`       | Port der Weboberfläche                                            | `8470`     |
-| `ADMIN_PASSWORD`  | eigenes Admin-Passwort statt des erzeugten                        | –          |
+| `ADMIN_PASSWORD`  | Start-Passwort des ersten Admins (nur beim 1. Start)              | zufällig   |
 | `EDI_KEY`         | bestehenden `EDI_ENCRYPTION_KEY` übernehmen (nur beim 1. Start)   | zufällig   |
 | `EDI_DATA_MARKER` | Datei, die im Laufwerk liegen muss (z. B. `.edi-volume`), sonst starten die Container nicht | – |
 
@@ -164,7 +172,7 @@ EDI_TEST_SFTP=127.0.0.1:2222:edi:edi php bin/phpunit
 | `EDI_ENCRYPTION_KEY`     | Schlüssel für die Verschlüsselung der Zugangsdaten (nicht ändern, sobald Daten gespeichert sind) |
 | `EDI_MIN_FILE_AGE`       | Mindestalter ausgehender Dateien in Sekunden (Standard 5)          |
 | `EDI_LOG_RETENTION_DAYS` | Übertragungsprotokoll nach X Tagen löschen (Standard 90, 0 = nie)  |
-| `ADMIN_USER`, `ADMIN_PASSWORD_HASH` | Login der Weboberfläche                                 |
+| `ADMIN_USER`, `ADMIN_PASSWORD_HASH` | Name und Passwort-Hash des ersten Admins (nur solange noch kein Benutzer existiert) |
 | `LOCK_DSN`               | Lock-Store; in Docker PostgreSQL-Advisory-Locks                    |
 
 Zusätzlich schreibt der Monolog-Kanal `edi` ein rotierendes Protokoll nach `var/log/edi.log`.

@@ -43,8 +43,20 @@ init_secrets() {
         echo "==============================================================="
     fi
 
-    chown root:www-data app.env admin_password_hash
-    chmod 640 app.env admin_password_hash
+    # runtime.env: komplette Laufzeit-Konfiguration. Im Image ist .env.local ein Link auf diese Datei,
+    # damit auch "docker exec edi-web php bin/console ..." die richtige Datenbank usw. kennt.
+    db_pass="$(cat mysql_password)"
+    db_base="mysql://edi:${db_pass}@database:3306/edi_server"
+    {
+        echo "# Automatisch erzeugt vom init-Container – nicht von Hand bearbeiten."
+        cat app.env
+        echo "ADMIN_PASSWORD_HASH='$(cat admin_password_hash)'"
+        echo "DATABASE_URL='${db_base}?serverVersion=8.4.0&charset=utf8mb4'"
+        echo "LOCK_DSN='${db_base}?serverVersion=8.4.0'"
+    } > runtime.env
+
+    chown root:www-data app.env admin_password_hash runtime.env
+    chmod 640 app.env admin_password_hash runtime.env
     [ -f admin_password.txt ] && chown root:www-data admin_password.txt && chmod 640 admin_password.txt
     exit 0
 }
@@ -62,7 +74,8 @@ set -a
 . "$SECRETS_DIR/app.env"
 set +a
 
-# Optional: Admin-Passwort per Umgebungsvariable (Portainer) überschreiben
+# Passwort-Hash für den ersten Admin (wird nur genutzt, solange noch kein Benutzer in der DB existiert).
+# ADMIN_PASSWORD (Portainer) hat Vorrang vor dem erzeugten Passwort.
 if [ -n "$ADMIN_PASSWORD" ]; then
     ADMIN_PASSWORD_HASH="$(php -r 'echo password_hash($argv[1], PASSWORD_BCRYPT);' "$ADMIN_PASSWORD")"
 else
@@ -72,7 +85,7 @@ export ADMIN_PASSWORD_HASH
 unset ADMIN_PASSWORD
 
 DB_PASS="$(cat "$SECRETS_DIR/mysql_password")"
-DB_BASE="mysql://${MYSQL_USER:-edi}:${DB_PASS}@${DB_HOST:-database}:3306/${MYSQL_DATABASE:-edi_server}"
+DB_BASE="mysql://edi:${DB_PASS}@database:3306/edi_server"
 export DATABASE_URL="${DB_BASE}?serverVersion=8.4.0&charset=utf8mb4"
 export LOCK_DSN="${DB_BASE}?serverVersion=8.4.0"
 
@@ -99,6 +112,8 @@ case "$1" in
         wait_for_db
         php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
         php bin/console messenger:setup-transports --no-interaction
+        # Ersten Admin anlegen, solange die Benutzertabelle leer ist
+        php bin/console app:user:ensure-admin --no-interaction
         chown -R www-data:www-data var
         chown www-data:www-data "$EDI_DIR" || true
         ;;

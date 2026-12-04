@@ -21,9 +21,9 @@ class EdiConnectionControllerTest extends WebTestCase
     protected function setUp(): void
     {
         $this->client = static::createClient();
-        $this->client->loginUser(static::getContainer()->get('security.user.provider.concrete.admin_users')->loadUserByIdentifier('admin'));
         $this->em = static::getContainer()->get(EntityManagerInterface::class);
         self::resetDatabase($this->em);
+        $this->client->loginUser(self::createUser($this->em));
         (new Filesystem())->remove(static::getContainer()->getParameter('kernel.project_dir').'/var/edi_test');
     }
 

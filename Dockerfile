@@ -34,6 +34,7 @@ RUN rm -f public/test.php composer.phar \
  && composer check-platform-reqs --no-dev \
  && composer dump-autoload --no-dev --classmap-authoritative \
  && composer run-script --no-dev post-install-cmd \
+ && ln -sf /secrets/runtime.env .env.local \
  && mkdir -p var/cache var/log /data/edi \
  && chown -R www-data:www-data var /data/edi
 
