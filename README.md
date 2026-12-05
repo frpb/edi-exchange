@@ -191,6 +191,6 @@ Zusätzlich schreibt der Monolog-Kanal `edi` ein rotierendes Protokoll nach `var
 
 Dir gefällt das Projekt und es spart dir Arbeit? Über eine kleine Spende freue ich mich sehr:
 
-[![Spenden mit PayPal](https://img.shields.io/badge/Spenden-PayPal-00457C?logo=paypal&logoColor=white&style=for-the-badge)](https://paypal.me/DEINNAME)
+[![Spenden mit PayPal](https://img.shields.io/badge/Spenden-PayPal-00457C?logo=paypal&logoColor=white&style=for-the-badge)](https://paypal.me/frpi)
 
 Vielen Dank! ❤️
