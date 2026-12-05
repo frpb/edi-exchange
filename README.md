@@ -1,6 +1,6 @@
 # EDI SFTP
 
-[![Spenden mit PayPal](https://img.shields.io/badge/Spenden-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/DEINNAME)
+[![Spenden mit PayPal](https://img.shields.io/badge/Spenden-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/frpi)
 
 Symfony-7.4-Anwendung zur Verwaltung von EDI-Partnern mit SFTP-Zugang.
 Über eine Weboberfläche werden Verbindungen mit ein- und ausgehenden Verzeichnissen gepflegt;
