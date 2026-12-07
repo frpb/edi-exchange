@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+{% block title %}Zwei-Faktor-Anmeldung{% endblock %}
+{% block body %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Zwei-Faktor-Anmeldung (MFA)</h1>
+        <p class="page-subtitle">Angemeldet als <strong>{{ user.userIdentifier }}</strong> · <span class="text-success"><i class="bi bi-shield-check"></i> aktiv</span>{% if user.mfaEnabledAt %} seit {{ user.mfaEnabledAt|date('d.m.Y H:i') }}{% endif %}</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6 col-xl-5">
+        <div class="card">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-life-preserver"></i> Backup-Codes</h2></div>
+            <div class="card-body">
+                {% set remaining = user.countBackupCodes %}
+                <p>Noch <strong>{{ remaining }}</strong> unbenutzte{{ remaining == 1 ? 'r' }} Backup-Code{{ remaining != 1 ? 's' }}.</p>
+                {% if remaining <= 3 %}
+                    <div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle-fill"></i><span>Es sind nur noch wenige Backup-Codes übrig. Bitte neue erzeugen.</span></div>
+                {% endif %}
+                <p class="small text-muted">Neue Codes ersetzen alle bisherigen.</p>
+                {{ include('account/_confirm_password_form.html.twig', {form: regenerateForm, button: '<i class="bi bi-arrow-repeat"></i> Neue Backup-Codes erzeugen', buttonClass: 'btn-primary'}) }}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6 col-xl-5">
+        <div class="card">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-shield-x"></i> MFA ausschalten</h2></div>
+            <div class="card-body">
+                <p class="small text-muted">Danach reicht wieder das Passwort zur Anmeldung. Für ein neues Handy: ausschalten und direkt neu einrichten.</p>
+                {{ include('account/_confirm_password_form.html.twig', {form: disableForm, button: '<i class="bi bi-shield-x"></i> MFA ausschalten', buttonClass: 'btn-outline-danger'}) }}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

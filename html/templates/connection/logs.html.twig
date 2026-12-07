@@ -6,6 +6,18 @@
         <h1 class="page-title">Protokoll</h1>
         <p class="page-subtitle">Alle Übertragungen und Meldungen, neueste zuerst (max. 500 Einträge).</p>
     </div>
+    {% if is_granted('ROLE_ADMIN') and total > 0 %}
+        {% set filtered = filter.connection or filter.status or filter.direction or filter.q %}
+        <form method="post" action="{{ path('log_delete') }}"
+              onsubmit="return confirm('{{ filtered ? total ~ ' gefilterte Protokolleinträge' : 'Das gesamte Protokoll (' ~ total ~ ' Einträge)' }} wirklich löschen? Das kann nicht rückgängig gemacht werden.');">
+            <input type="hidden" name="_token" value="{{ csrf_token('delete-logs') }}">
+            <input type="hidden" name="connection" value="{{ filter.connection }}">
+            <input type="hidden" name="status" value="{{ filter.status ? filter.status.value }}">
+            <input type="hidden" name="direction" value="{{ filter.direction ? filter.direction.value }}">
+            <input type="hidden" name="q" value="{{ filter.q }}">
+            <button class="btn btn-outline-danger"><i class="bi bi-trash"></i> {{ filtered ? 'Gefilterte Einträge löschen' : 'Protokoll löschen' }} ({{ total }})</button>
+        </form>
+    {% endif %}
 </div>
 
 <div class="card">
@@ -33,7 +45,7 @@
         {% if filter.connection or filter.status or filter.direction or filter.q %}
             <a href="{{ path('log_index') }}" class="btn btn-link btn-sm text-muted">Zurücksetzen</a>
         {% endif %}
-        <span class="ms-auto small text-muted" data-live="log-count">{{ logs|length }} Einträge</span>
+        <span class="ms-auto small text-muted" data-live="log-count">{{ logs|length }}{% if total > logs|length %} von {{ total }}{% endif %} Einträge</span>
     </form>
     <div data-live="logs">{% include 'connection/_logs.html.twig' %}</div>
 </div>

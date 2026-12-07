@@ -6,7 +6,7 @@
         <h1 class="page-title">Verbindungen</h1>
         <p class="page-subtitle">Übersicht aller SFTP-Partner und der Übertragungen der letzten 24 Stunden.</p>
     </div>
-    <a href="{{ path('connection_new') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Neue Verbindung</a>
+    {% if is_granted('ROLE_ADMIN') %}<a href="{{ path('connection_new') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Neue Verbindung</a>{% endif %}
 </div>
 
 <div class="row g-3 mb-4" data-live="kpis">
@@ -32,10 +32,20 @@
     <div class="card-header"><h2 class="card-title"><i class="bi bi-hdd-network"></i> Alle Verbindungen</h2></div>
     <div class="table-responsive">
     <table class="table table-hover align-middle">
-        <thead><tr><th>Name</th><th>Server</th><th>Verzeichnisse</th><th>Intervall</th><th>Letzter Lauf</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th class="text-center" style="width: 4.5rem">Aktiv</th><th>Name</th><th>Server</th><th>Verzeichnisse</th><th>Intervall</th><th>Letzter Lauf</th><th>Status</th><th></th></tr></thead>
         <tbody data-live="connections">
         {% for c in connections %}
-            <tr class="row-link" data-href="{{ path('connection_show', {id: c.id}) }}">
+            <tr class="row-link{{ c.active ? '' : ' row-inactive' }}" data-href="{{ path('connection_show', {id: c.id}) }}">
+                <td class="text-center">
+                    <form method="post" action="{{ path('connection_toggle', {id: c.id}) }}" class="connection-toggle m-0">
+                        <input type="hidden" name="_token" value="{{ csrf_token('toggle-connection') }}">
+                        <input type="hidden" name="active" value="{{ c.active ? '0' : '1' }}">
+                        <div class="form-check form-switch m-0 d-inline-block" title="{{ c.active ? 'Aktiv – klicken zum Ausschalten' : 'Ausgeschaltet – klicken zum Einschalten' }}">
+                            <input class="form-check-input" type="checkbox" role="switch" aria-label="Verbindung {{ c.name }} aktiv"{{ c.active ? ' checked' }}>
+                        </div>
+                        <noscript><button class="btn btn-link btn-sm p-0">{{ c.active ? 'Ausschalten' : 'Einschalten' }}</button></noscript>
+                    </form>
+                </td>
                 <td>
                     <a href="{{ path('connection_show', {id: c.id}) }}" class="fw-semibold text-body">{{ c.name }}</a>
                     <div class="small text-muted"><i class="bi bi-folder2"></i> {{ c.rootDirectory }}/</div>
@@ -52,17 +62,17 @@
                 </td>
                 <td class="small text-nowrap">alle {{ c.intervalMinutes }} Min.</td>
                 <td class="small text-nowrap" title="{{ c.lastRunAt ? c.lastRunAt|date('d.m.Y H:i:s') }}">{{ c.lastRunAt|ago }}</td>
-                <td>
+                <td data-status>
                     {% include 'connection/_status.html.twig' with {connection: c} %}
                     {% if c.lastStatus == 'error' and c.lastMessage %}<div class="small text-danger text-truncate mt-1" style="max-width: 16rem" title="{{ c.lastMessage }}">{{ c.lastMessage }}</div>{% endif %}
                 </td>
-                <td class="text-end"><a href="{{ path('connection_edit', {id: c.id}) }}" class="btn btn-white btn-icon btn-sm" title="Bearbeiten"><i class="bi bi-pencil"></i></a></td>
+                <td class="text-end">{% if is_granted('ROLE_ADMIN') %}<a href="{{ path('connection_edit', {id: c.id}) }}" class="btn btn-white btn-icon btn-sm" title="Bearbeiten"><i class="bi bi-pencil"></i></a>{% endif %}</td>
             </tr>
         {% else %}
-            <tr><td colspan="7" class="table-empty">
+            <tr><td colspan="8" class="table-empty">
                 <i class="bi bi-hdd-network"></i>
                 Noch keine Verbindungen angelegt.
-                <div class="mt-3"><a href="{{ path('connection_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Erste Verbindung anlegen</a></div>
+                {% if is_granted('ROLE_ADMIN') %}<div class="mt-3"><a href="{{ path('connection_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Erste Verbindung anlegen</a></div>{% endif %}
             </td></tr>
         {% endfor %}
         </tbody>
@@ -77,4 +87,33 @@
     </div>
     <div data-live="recent-logs">{% include 'connection/_logs.html.twig' %}</div>
 </div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+    // Schieberegler "Aktiv": speichert sofort per fetch, ohne die Seite neu zu laden.
+    // Per Delegation, damit es auch nach Live-Aktualisierungen der Tabelle funktioniert.
+    document.addEventListener('change', function (e) {
+        var input = e.target.closest('.connection-toggle input[type=checkbox]');
+        if (!input) { return; }
+        var form = input.form, row = input.closest('tr'), wanted = input.checked;
+        var data = new FormData(form);
+        data.set('active', wanted ? '1' : '0');
+        input.disabled = true;
+        fetch(form.action, { method: 'POST', body: data, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (res) { return res.json().then(function (body) { if (!res.ok) { throw new Error(body.error || 'Fehler ' + res.status); } return body; }); })
+            .then(function (body) {
+                input.checked = body.active;
+                form.querySelector('input[name=active]').value = body.active ? '0' : '1';
+                row.classList.toggle('row-inactive', !body.active);
+                var cell = row.querySelector('[data-status]');
+                if (cell) { cell.innerHTML = body.status; }
+            })
+            .catch(function (err) {
+                input.checked = !wanted;
+                alert('Konnte nicht gespeichert werden: ' + err.message);
+            })
+            .finally(function () { input.disabled = false; input.blur(); });
+    });
+</script>
 {% endblock %}

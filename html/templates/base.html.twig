@@ -23,12 +23,14 @@
         <ul class="app-nav">
             <li><a href="{{ path('connection_index') }}" class="{{ route starts with 'connection_' ? 'active' }}"><i class="bi bi-hdd-network"></i> Verbindungen</a></li>
             <li><a href="{{ path('log_index') }}" class="{{ route == 'log_index' ? 'active' }}"><i class="bi bi-journal-text"></i> Protokoll</a></li>
+            {% if is_granted('ROLE_ADMIN') %}<li><a href="{{ path('user_index') }}" class="{{ route starts with 'user_' ? 'active' }}"><i class="bi bi-people"></i> Benutzer</a></li>{% endif %}
         </ul>
         {% if app.user %}
             <div class="app-sidebar-footer d-flex align-items-center gap-2">
                 <span class="app-avatar">{{ app.user.userIdentifier|slice(0, 2) }}</span>
-                <span class="text-truncate flex-grow-1">{{ app.user.userIdentifier }}</span>
+                <span class="text-truncate flex-grow-1">{{ app.user.userIdentifier }}<small class="d-block opacity-75">{{ is_granted('ROLE_ADMIN') ? 'Administrator' : 'Benutzer' }}</small></span>
                 <a href="{{ path('account_password') }}" class="app-logout" title="Passwort ändern" aria-label="Passwort ändern"><i class="bi bi-key"></i></a>
+                <a href="{{ path('account_mfa') }}" class="app-logout" title="Zwei-Faktor-Anmeldung{{ app.user.mfaEnabled ?? false ? ' (aktiv)' : ' einrichten' }}" aria-label="Zwei-Faktor-Anmeldung"><i class="bi bi-shield-{{ app.user.mfaEnabled ?? false ? 'check' : 'lock' }}"></i></a>
                 <form method="post" action="{{ path('app_logout') }}" class="m-0">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
                     <button class="app-logout" title="Abmelden" aria-label="Abmelden"><i class="bi bi-box-arrow-right"></i></button>

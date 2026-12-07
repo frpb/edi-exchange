@@ -1,0 +1,22 @@
+# Zwei-Faktor-Anmeldung (MFA), siehe https://symfony.com/bundles/SchebTwoFactorBundle/current/index.html
+# Jeder Benutzer kann MFA selbst unter "Konto -> Zwei-Faktor-Anmeldung" einrichten (optional).
+scheb_two_factor:
+    security_tokens:
+        - Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken
+        - Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken
+
+    # Authenticator-App (TOTP, RFC 6238). Das Geheimnis liegt verschlüsselt in app_user.
+    totp:
+        enabled: true
+        issuer: 'EDI SFTP'
+        # Toleranz für leicht falsch gehende Handy-Uhren (Sekunden, muss kleiner als 30 sein)
+        leeway: 15
+        template: security/2fa_form.html.twig
+
+    # Einmal-Codes für den Notfall (Handy verloren)
+    backup_codes:
+        enabled: true
+
+    # Ein Code kann nur einmal benutzt werden (Schutz gegen Mitschneiden)
+    code_reuse_cache: cache.app
+    code_reuse_cache_duration: 90

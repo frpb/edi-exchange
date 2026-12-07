@@ -1,0 +1,54 @@
+{% extends 'base.html.twig' %}
+{% form_theme form 'bootstrap_5_layout.html.twig' %}
+{% block title %}Zwei-Faktor-Anmeldung einrichten{% endblock %}
+{% block body %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Zwei-Faktor-Anmeldung (MFA)</h1>
+        <p class="page-subtitle">Angemeldet als <strong>{{ user.userIdentifier }}</strong> · <span class="text-warning-emphasis"><i class="bi bi-shield-exclamation"></i> noch nicht eingerichtet</span></p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7 col-xl-6">
+        <div class="card">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-shield-lock"></i> Authenticator-App verbinden</h2></div>
+            <div class="card-body">
+                <ol class="mfa-steps">
+                    <li>Eine Authenticator-App öffnen, z.&nbsp;B. <em>Microsoft Authenticator</em>, <em>Google Authenticator</em>, <em>Aegis</em>, <em>2FAS</em> oder einen Passwort-Manager mit TOTP.</li>
+                    <li>Den QR-Code scannen (oder den Schlüssel von Hand eingeben).</li>
+                    <li>Den angezeigten 6-stelligen Code unten eingeben und bestätigen.</li>
+                </ol>
+
+                <div class="d-flex flex-wrap gap-4 align-items-start my-4">
+                    <div class="mfa-qr" aria-label="QR-Code für die Authenticator-App">{{ qrCode|raw }}</div>
+                    <div class="flex-grow-1" style="min-width: 220px">
+                        <div class="small text-muted mb-1">Schlüssel für die manuelle Eingabe</div>
+                        <code class="mfa-secret d-block mb-2">{{ secret }}</code>
+                        <div class="small text-muted">Typ: zeitbasiert (TOTP) · 6 Ziffern · 30 Sekunden</div>
+                        <a href="{{ path('account_mfa', {neu: 1}) }}" class="small d-inline-block mt-2"><i class="bi bi-arrow-repeat"></i> Neuen Schlüssel erzeugen</a>
+                    </div>
+                </div>
+
+                {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
+                <div class="mfa-confirm">
+                    {{ form_row(form.code) }}
+                    <button class="btn btn-primary"><i class="bi bi-check-lg"></i> Bestätigen und aktivieren</button>
+                </div>
+                {{ form_end(form) }}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5 col-xl-4">
+        <div class="card">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-info-circle"></i> So funktioniert es</h2></div>
+            <div class="card-body small">
+                <p>Nach der Einrichtung wird bei jeder Anmeldung zusätzlich zum Passwort ein Code aus der App abgefragt.</p>
+                <p>Du bekommst außerdem <strong>Backup-Codes</strong>, mit denen du dich anmelden kannst, falls das Handy verloren geht. Jeder Code funktioniert nur einmal.</p>
+                <p class="mb-0">Kein Zugriff mehr? Ein Administrator kann die MFA auf dem Server zurücksetzen:<br>
+                <code>docker exec -it edi-web php bin/console app:user:mfa-reset {{ user.userIdentifier }}</code></p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

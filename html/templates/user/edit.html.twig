@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+{% form_theme form 'bootstrap_5_layout.html.twig' %}
+{% block title %}{{ user.userIdentifier }} bearbeiten{% endblock %}
+{% block body %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Benutzer {{ user.userIdentifier }} bearbeiten</h1>
+        <p class="page-subtitle"><a href="{{ path('user_index') }}"><i class="bi bi-arrow-left"></i> Zurück zur Benutzerliste</a></p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-6 col-xl-5">
+        <div class="card">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-person-gear"></i> Berechtigung und Passwort</h2></div>
+            <div class="card-body">
+                {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
+                {{ form_row(form.admin) }}
+                {{ form_row(form.plainPassword.first) }}
+                {{ form_row(form.plainPassword.second) }}
+                <button class="btn btn-primary"><i class="bi bi-check-lg"></i> Speichern</button>
+                {{ form_end(form) }}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

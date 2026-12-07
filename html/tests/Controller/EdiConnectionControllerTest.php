@@ -158,8 +158,9 @@ class EdiConnectionControllerTest extends WebTestCase
         $this->client->request('GET', '/connections/new');
         self::assertSelectorNotExists('form[action$="/delete"]');
         $crawler = $this->client->request('GET', '/connections/'.$id.'/edit');
-        $form = $crawler->selectButton('Verbindung löschen')->form();
-        self::assertStringContainsString('confirm(', $form->getFormNode()->getAttribute('onsubmit'));
+        // Löschen-Button öffnet einen Bestätigungsdialog mit eigenem POST-Formular
+        self::assertCount(1, $crawler->filter('button[data-bs-target="#delete-connection-modal"]'));
+        $form = $crawler->selectButton('Endgültig löschen')->form();
 
         $this->client->request('POST', '/connections/'.$id.'/delete', ['_token' => 'invalid']);
         $this->em->clear();
@@ -170,5 +171,39 @@ class EdiConnectionControllerTest extends WebTestCase
         $this->em->clear();
         self::assertNull($this->em->find(EdiConnection::class, $id));
         self::assertDirectoryExists($root);
+    }
+
+    public function testToggleActiveFromOverview(): void
+    {
+        $c = (new EdiConnection())->setName('Partner')->setHost('h')->setUsername('u')->setRootDirectory('partner');
+        $this->em->persist($c);
+        $this->em->flush();
+        $id = $c->getId();
+        self::assertTrue($c->isActive());
+
+        $crawler = $this->client->request('GET', '/');
+        $form = $crawler->filter('form[action="/connections/'.$id.'/toggle"]')->form();
+        $token = $form->get('_token')->getValue();
+
+        // Ungültiges Token -> keine Änderung
+        $this->client->request('POST', '/connections/'.$id.'/toggle', ['_token' => 'falsch', 'active' => '0'], [], ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(403);
+        $this->em->clear();
+        self::assertTrue($this->em->find(EdiConnection::class, $id)->isActive());
+
+        // Ausschalten per fetch (JSON)
+        $this->client->request('POST', '/connections/'.$id.'/toggle', ['_token' => $token, 'active' => '0'], [], ['HTTP_ACCEPT' => 'application/json', 'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+        self::assertResponseIsSuccessful();
+        $body = json_decode($this->client->getResponse()->getContent(), true);
+        self::assertFalse($body['active']);
+        self::assertStringContainsString('Inaktiv', $body['status']);
+        $this->em->clear();
+        self::assertFalse($this->em->find(EdiConnection::class, $id)->isActive());
+
+        // Einschalten ohne JavaScript (normales Formular)
+        $this->client->request('POST', '/connections/'.$id.'/toggle', ['_token' => $token, 'active' => '1']);
+        self::assertResponseRedirects('/');
+        $this->em->clear();
+        self::assertTrue($this->em->find(EdiConnection::class, $id)->isActive());
     }
 }

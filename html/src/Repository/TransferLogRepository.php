@@ -7,6 +7,7 @@ use App\Entity\TransferLog;
 use App\Enum\Direction;
 use App\Enum\TransferStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -28,7 +29,43 @@ class TransferLogRepository extends ServiceEntityRepository
             ->orderBy('l.createdAt', 'DESC')
             ->addOrderBy('l.id', 'DESC')
             ->setMaxResults($limit);
+        $this->applyFilter($qb, $connection, $status, $direction, $search);
 
+        return $qb->getQuery()->getResult();
+    }
+
+    /** Anzahl der Einträge, die zum Filter passen (ohne Limit). */
+    public function countMatching(?EdiConnection $connection = null, ?TransferStatus $status = null, ?Direction $direction = null, ?string $search = null): int
+    {
+        $qb = $this->createQueryBuilder('l')->select('COUNT(l.id)');
+        $this->applyFilter($qb, $connection, $status, $direction, $search);
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    /** Löscht alle Einträge, die zum Filter passen (ohne Filter: alle). Gibt die Anzahl zurück. */
+    public function deleteMatching(?EdiConnection $connection = null, ?TransferStatus $status = null, ?Direction $direction = null, ?string $search = null): int
+    {
+        // DQL-DELETE kann keine Joins – daher über die IDs
+        $qb = $this->createQueryBuilder('l')->select('l.id');
+        $this->applyFilter($qb, $connection, $status, $direction, $search);
+        $ids = array_column($qb->getQuery()->getScalarResult(), 'id');
+
+        $deleted = 0;
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            $deleted += $this->createQueryBuilder('l')
+                ->delete()
+                ->where('l.id IN (:ids)')
+                ->setParameter('ids', $chunk)
+                ->getQuery()
+                ->execute();
+        }
+
+        return $deleted;
+    }
+
+    private function applyFilter(QueryBuilder $qb, ?EdiConnection $connection, ?TransferStatus $status, ?Direction $direction, ?string $search): void
+    {
         if (null !== $connection) {
             $qb->andWhere('l.connection = :c')->setParameter('c', $connection);
         }
@@ -42,8 +79,6 @@ class TransferLogRepository extends ServiceEntityRepository
             $qb->andWhere('l.fileName LIKE :q OR l.message LIKE :q')
                 ->setParameter('q', '%'.addcslashes(trim($search), '%_').'%');
         }
-
-        return $qb->getQuery()->getResult();
     }
 
     /**

@@ -199,3 +199,22 @@ a { text-decoration: none; }
 @keyframes live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @keyframes live-new { from { background-color: #fef9c3; } to { background-color: transparent; } }
 tr.live-new > td { animation: live-new 3s ease-out; }
+
+/* ---------- Zwei-Faktor-Anmeldung ---------- */
+.mfa-steps { padding-left: 1.2rem; margin-bottom: 0; }
+.mfa-steps li { margin-bottom: .35rem; }
+.mfa-qr { background: #fff; padding: .5rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; line-height: 0; }
+.mfa-qr svg { width: 200px; height: 200px; }
+.mfa-secret { font-size: .95rem; letter-spacing: .05em; word-break: break-all; }
+.mfa-confirm { max-width: 320px; }
+.mfa-code-input { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 1.25rem; letter-spacing: .2em; text-align: center; }
+.mfa-backup-codes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem 1rem; margin: 1rem 0 1.25rem; }
+.mfa-backup-codes code { font-size: 1.05rem; letter-spacing: .08em; color: inherit; }
+@media print {
+    .app-sidebar, .alert, .btn, .page-header .page-subtitle { display: none !important; }
+}
+
+/* ---------- Verbindungen ein-/ausschalten ---------- */
+.connection-toggle .form-switch .form-check-input { width: 2.4em; height: 1.3em; cursor: pointer; float: none; margin: 0; }
+.connection-toggle .form-check-input:checked { background-color: #16a34a; border-color: #16a34a; }
+tr.row-inactive > td:not(:first-child) { opacity: .55; }

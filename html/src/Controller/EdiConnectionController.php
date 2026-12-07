@@ -18,10 +18,12 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
+use Symfony\Component\HttpFoundation\InputBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 class EdiConnectionController extends AbstractController
 {
@@ -47,6 +49,7 @@ class EdiConnectionController extends AbstractController
     }
 
     #[Route('/connections/new', name: 'connection_new', methods: ['GET', 'POST'])]
+    #[IsGranted('ROLE_ADMIN')]
     public function new(Request $request): Response
     {
         $connection = new EdiConnection();
@@ -85,6 +88,7 @@ class EdiConnectionController extends AbstractController
     }
 
     #[Route('/connections/{id}/edit', name: 'connection_edit', methods: ['GET', 'POST'], requirements: ['id' => '\d+'])]
+    #[IsGranted('ROLE_ADMIN')]
     public function edit(Request $request, EdiConnection $connection): Response
     {
         $oldHost = $connection->getHost().':'.$connection->getPort();
@@ -108,6 +112,7 @@ class EdiConnectionController extends AbstractController
     }
 
     #[Route('/connections/{id}/delete', name: 'connection_delete', methods: ['POST'], requirements: ['id' => '\d+'])]
+    #[IsGranted('ROLE_ADMIN')]
     public function delete(Request $request, EdiConnection $connection): Response
     {
         if (!$this->isCsrfTokenValid('delete'.$connection->getId(), $request->getPayload()->getString('_token'))) {
@@ -124,7 +129,41 @@ class EdiConnectionController extends AbstractController
         return $this->redirectToRoute('connection_index', [], Response::HTTP_SEE_OTHER);
     }
 
+    /**
+     * Verbindung ein-/ausschalten (Schieberegler in der Übersicht).
+     * Antwortet bei fetch()-Aufrufen mit JSON, sonst mit Weiterleitung auf die Übersicht.
+     */
+    #[Route('/connections/{id}/toggle', name: 'connection_toggle', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function toggle(Request $request, EdiConnection $connection): Response
+    {
+        $json = \in_array('application/json', $request->getAcceptableContentTypes(), true) || $request->isXmlHttpRequest();
+
+        if (!$this->isCsrfTokenValid('toggle-connection', $request->getPayload()->getString('_token'))) {
+            $message = 'Die Sitzung ist abgelaufen. Bitte die Seite neu laden.';
+            if ($json) {
+                return $this->json(['error' => $message], Response::HTTP_FORBIDDEN);
+            }
+            $this->addFlash('danger', $message);
+
+            return $this->redirectToRoute('connection_index', [], Response::HTTP_SEE_OTHER);
+        }
+
+        $connection->setActive($request->getPayload()->getBoolean('active'));
+        $this->em->flush();
+
+        if ($json) {
+            return $this->json([
+                'active' => $connection->isActive(),
+                'status' => $this->renderView('connection/_status.html.twig', ['connection' => $connection]),
+            ]);
+        }
+        $this->addFlash('success', sprintf('Verbindung "%s" %s.', $connection->getName(), $connection->isActive() ? 'eingeschaltet' : 'ausgeschaltet'));
+
+        return $this->redirectToRoute('connection_index', [], Response::HTTP_SEE_OTHER);
+    }
+
     #[Route('/connections/{id}/run', name: 'connection_run', methods: ['POST'], requirements: ['id' => '\d+'])]
+    #[IsGranted('ROLE_ADMIN')]
     public function run(Request $request, EdiConnection $connection, MessageBusInterface $bus): Response
     {
         if ($this->isCsrfTokenValid('run'.$connection->getId(), (string) $request->request->get('_token'))) {
@@ -136,6 +175,7 @@ class EdiConnectionController extends AbstractController
     }
 
     #[Route('/connections/{id}/test', name: 'connection_test', methods: ['POST'], requirements: ['id' => '\d+'])]
+    #[IsGranted('ROLE_ADMIN')]
     public function test(Request $request, EdiConnection $connection, EdiTransferService $transfer): Response
     {
         if ($this->isCsrfTokenValid('test'.$connection->getId(), (string) $request->request->get('_token'))) {
@@ -150,6 +190,7 @@ class EdiConnectionController extends AbstractController
     }
 
     #[Route('/connections/{id}/reset-hostkey', name: 'connection_reset_hostkey', methods: ['POST'], requirements: ['id' => '\d+'])]
+    #[IsGranted('ROLE_ADMIN')]
     public function resetHostKey(Request $request, EdiConnection $connection): Response
     {
         if ($this->isCsrfTokenValid('hostkey'.$connection->getId(), (string) $request->request->get('_token'))) {
@@ -164,21 +205,55 @@ class EdiConnectionController extends AbstractController
     #[Route('/logs', name: 'log_index', methods: ['GET'])]
     public function logs(Request $request, TransferLogRepository $logs, EdiConnectionRepository $connections): Response
     {
-        // getInt() wirft bei leerem/ungültigem Wert ("Alle Verbindungen" sendet connection=) eine Exception
-        $connectionId = $request->query->getString('connection');
-        $filter = [
-            'connection' => ctype_digit($connectionId) && (int) $connectionId > 0 ? (int) $connectionId : null,
-            'status' => TransferStatus::tryFrom($request->query->getString('status')),
-            'direction' => Direction::tryFrom($request->query->getString('direction')),
-            'q' => trim($request->query->getString('q')),
-        ];
+        $filter = $this->logFilter($request->query);
         $connection = $filter['connection'] ? $connections->find($filter['connection']) : null;
 
         return $this->render('connection/logs.html.twig', [
             'logs' => $logs->findLatest($connection, 500, $filter['status'], $filter['direction'], $filter['q']),
+            'total' => $logs->countMatching($connection, $filter['status'], $filter['direction'], $filter['q']),
             'connections' => $connections->findBy([], ['name' => 'ASC']),
             'filter' => $filter,
         ]);
+    }
+
+    /** Protokoll löschen – alle Einträge, die zum aktuellen Filter passen (ohne Filter: alles). Nur für Admins. */
+    #[Route('/logs/delete', name: 'log_delete', methods: ['POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function deleteLogs(Request $request, TransferLogRepository $logs, EdiConnectionRepository $connections): Response
+    {
+        $filter = $this->logFilter($request->request);
+        $back = array_filter([
+            'connection' => $filter['connection'],
+            'status' => $filter['status']?->value,
+            'direction' => $filter['direction']?->value,
+            'q' => $filter['q'],
+        ], static fn ($v) => null !== $v && '' !== $v);
+
+        if (!$this->isCsrfTokenValid('delete-logs', $request->getPayload()->getString('_token'))) {
+            $this->addFlash('danger', 'Die Sitzung ist abgelaufen. Bitte die Seite neu laden und erneut versuchen.');
+
+            return $this->redirectToRoute('log_index', $back, Response::HTTP_SEE_OTHER);
+        }
+
+        $connection = $filter['connection'] ? $connections->find($filter['connection']) : null;
+        $count = $logs->deleteMatching($connection, $filter['status'], $filter['direction'], $filter['q']);
+        $this->addFlash('success', sprintf('%d Protokolleintr%s gelöscht.', $count, 1 === $count ? 'ag' : 'äge'));
+
+        return $this->redirectToRoute('log_index', $back, Response::HTTP_SEE_OTHER);
+    }
+
+    /** @return array{connection: ?int, status: ?TransferStatus, direction: ?Direction, q: string} */
+    private function logFilter(InputBag $params): array
+    {
+        // getInt() wirft bei leerem/ungültigem Wert ("Alle Verbindungen" sendet connection=) eine Exception
+        $connectionId = $params->getString('connection');
+
+        return [
+            'connection' => ctype_digit($connectionId) && (int) $connectionId > 0 ? (int) $connectionId : null,
+            'status' => TransferStatus::tryFrom($params->getString('status')),
+            'direction' => Direction::tryFrom($params->getString('direction')),
+            'q' => trim($params->getString('q')),
+        ];
     }
 
     /**

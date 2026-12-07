@@ -1,0 +1,67 @@
+{% extends 'base.html.twig' %}
+{% block title %}Benutzer{% endblock %}
+{% block body %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Benutzer</h1>
+        <p class="page-subtitle"><strong>Administratoren</strong> haben vollen Zugriff. <strong>Benutzer</strong> dürfen Verbindungen und Protokoll nur ansehen und Verbindungen ein-/ausschalten.</p>
+    </div>
+    <a href="{{ path('user_new') }}" class="btn btn-primary"><i class="bi bi-person-plus"></i> Neuer Benutzer</a>
+</div>
+
+<div class="card">
+    <div class="card-header"><h2 class="card-title"><i class="bi bi-people"></i> Alle Benutzer</h2></div>
+    <div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Benutzer</th><th>Berechtigung</th><th>Zwei-Faktor</th><th>Angelegt</th><th>Passwort geändert</th><th></th></tr></thead>
+        <tbody>
+        {% for u in users %}
+            {% set isMe = u.id == app.user.id %}
+            <tr>
+                <td>
+                    <span class="d-inline-flex align-items-center gap-2">
+                        <span class="app-avatar">{{ u.userIdentifier|slice(0, 2) }}</span>
+                        <span class="fw-semibold">{{ u.userIdentifier }}</span>
+                        {% if isMe %}<span class="badge text-bg-light border">du</span>{% endif %}
+                    </span>
+                </td>
+                <td>
+                    {% if u.admin %}<span class="badge text-bg-primary">Administrator</span>{% else %}<span class="badge text-bg-light border">Benutzer</span>{% endif %}
+                </td>
+                <td>
+                    {% if u.mfaEnabled %}
+                        <span class="text-success"><i class="bi bi-shield-check"></i> aktiv</span>
+                        <span class="small text-muted">· {{ u.countBackupCodes }} Backup-Codes</span>
+                    {% else %}
+                        <span class="text-muted"><i class="bi bi-shield"></i> aus</span>
+                    {% endif %}
+                </td>
+                <td class="small text-nowrap">{{ u.createdAt|date('d.m.Y H:i') }}</td>
+                <td class="small text-nowrap">{{ u.passwordChangedAt ? u.passwordChangedAt|date('d.m.Y H:i') : '–' }}</td>
+                <td class="text-end text-nowrap">
+                    {% if isMe %}
+                        <a href="{{ path('account_password') }}" class="btn btn-white btn-icon btn-sm" title="Eigenes Passwort ändern"><i class="bi bi-key"></i></a>
+                        <a href="{{ path('account_mfa') }}" class="btn btn-white btn-icon btn-sm" title="Eigene Zwei-Faktor-Anmeldung"><i class="bi bi-shield-lock"></i></a>
+                    {% else %}
+                        <a href="{{ path('user_edit', {id: u.id}) }}" class="btn btn-white btn-icon btn-sm" title="Berechtigung / Passwort ändern"><i class="bi bi-pencil"></i></a>
+                        {% if u.mfaEnabled %}
+                            <form method="post" action="{{ path('user_mfa_reset', {id: u.id}) }}" class="d-inline"
+                                  onsubmit="return confirm('Zwei-Faktor-Anmeldung für „{{ u.userIdentifier|e('js') }}“ zurücksetzen? Danach reicht das Passwort zur Anmeldung.');">
+                                <input type="hidden" name="_token" value="{{ csrf_token('mfa-reset' ~ u.id) }}">
+                                <button class="btn btn-white btn-icon btn-sm" title="Zwei-Faktor-Anmeldung zurücksetzen"><i class="bi bi-shield-x"></i></button>
+                            </form>
+                        {% endif %}
+                        <form method="post" action="{{ path('user_delete', {id: u.id}) }}" class="d-inline"
+                              onsubmit="return confirm('Benutzer „{{ u.userIdentifier|e('js') }}“ wirklich löschen?');">
+                            <input type="hidden" name="_token" value="{{ csrf_token('delete-user' ~ u.id) }}">
+                            <button class="btn btn-white btn-icon btn-sm text-danger" title="Benutzer löschen"><i class="bi bi-trash"></i></button>
+                        </form>
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

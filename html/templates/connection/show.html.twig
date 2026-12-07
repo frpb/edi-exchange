@@ -10,6 +10,7 @@
         <h1 class="page-title">{{ connection.name }} <span data-live="status">{% include 'connection/_status.html.twig' %}</span></h1>
         <p class="page-subtitle"><i class="bi bi-hdd-network"></i> {{ connection.username }}@{{ connection.host }}:{{ connection.port }}</p>
     </div>
+    {% if is_granted('ROLE_ADMIN') %}
     <div class="d-flex flex-wrap gap-2">
         <form method="post" action="{{ path('connection_test', {id: connection.id}) }}">
             <input type="hidden" name="_token" value="{{ csrf_token('test' ~ connection.id) }}">
@@ -21,6 +22,7 @@
         </form>
         <a href="{{ path('connection_edit', {id: connection.id}) }}" class="btn btn-primary"><i class="bi bi-pencil"></i> Bearbeiten</a>
     </div>
+    {% endif %}
 </div>
 
 <div data-live="last-error">
@@ -48,10 +50,10 @@
                     <dd>
                         {% if connection.hostKeyFingerprint %}
                             <code class="d-inline-block text-break">{{ connection.hostKeyFingerprint }}</code>
-                            <form method="post" action="{{ path('connection_reset_hostkey', {id: connection.id}) }}" class="d-inline" onsubmit="return confirm('Host-Key wirklich zurücksetzen? Er wird beim nächsten Verbindungsaufbau neu übernommen.');">
+                            {% if is_granted('ROLE_ADMIN') %}<form method="post" action="{{ path('connection_reset_hostkey', {id: connection.id}) }}" class="d-inline" onsubmit="return confirm('Host-Key wirklich zurücksetzen? Er wird beim nächsten Verbindungsaufbau neu übernommen.');">
                                 <input type="hidden" name="_token" value="{{ csrf_token('hostkey' ~ connection.id) }}">
                                 <button class="btn btn-link btn-sm p-0 ms-1 align-baseline">zurücksetzen</button>
-                            </form>
+                            </form>{% endif %}
                         {% else %}
                             <span class="text-muted">wird beim ersten Verbinden übernommen</span>
                         {% endif %}
