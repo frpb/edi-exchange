@@ -114,7 +114,39 @@ class EdiConnectionControllerTest extends WebTestCase
         self::assertTrue($sent[0]->getMessage()->force);
     }
 
-    public function testDeleteConnectionFromOverview(): void
+    public function testEditHostAndFingerprint(): void
+    {
+        $c = (new EdiConnection())->setName('Partner')->setHost('h')->setUsername('u')->setRootDirectory('partner')
+            ->setHostKeyFingerprint('SHA256:old')->setPasswordEncrypted(static::getContainer()->get(SecretEncryptor::class)->encrypt('secret'));
+        $this->em->persist($c);
+        $this->em->flush();
+        $id = $c->getId();
+
+        $crawler = $this->client->request('GET', '/connections/'.$id.'/edit');
+        $form = $crawler->selectButton('Änderungen speichern')->form();
+        $form['edi_connection[host]'] = 'new-host';
+        $this->client->submit($form);
+        self::assertResponseRedirects();
+        $this->em->clear();
+        $c = $this->em->find(EdiConnection::class, $id);
+        self::assertSame('new-host', $c->getHost());
+        self::assertNull($c->getHostKeyFingerprint());
+
+        $c->setHostKeyFingerprint('SHA256:old');
+        $this->em->flush();
+        $crawler = $this->client->request('GET', '/connections/'.$id.'/edit');
+        $form = $crawler->selectButton('Änderungen speichern')->form();
+        $form['edi_connection[port]'] = '2222';
+        $form['edi_connection[hostKeyFingerprint]'] = 'SHA256:new';
+        $this->client->submit($form);
+        self::assertResponseRedirects();
+        $this->em->clear();
+        $c = $this->em->find(EdiConnection::class, $id);
+        self::assertSame(2222, $c->getPort());
+        self::assertSame('SHA256:new', $c->getHostKeyFingerprint());
+    }
+
+    public function testDeleteConnectionFromEditForm(): void
     {
         $c = (new EdiConnection())->setName('Partner')->setHost('h')->setUsername('u')->setRootDirectory('partner');
         $this->em->persist($c);
@@ -123,7 +155,9 @@ class EdiConnectionControllerTest extends WebTestCase
         $root = static::getContainer()->getParameter('kernel.project_dir').'/var/edi_test/partner';
         (new Filesystem())->mkdir($root);
 
-        $crawler = $this->client->request('GET', '/');
+        $this->client->request('GET', '/connections/new');
+        self::assertSelectorNotExists('form[action$="/delete"]');
+        $crawler = $this->client->request('GET', '/connections/'.$id.'/edit');
         $form = $crawler->selectButton('Verbindung löschen')->form();
         self::assertStringContainsString('confirm(', $form->getFormNode()->getAttribute('onsubmit'));
 

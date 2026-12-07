@@ -56,13 +56,7 @@
                     {% include 'connection/_status.html.twig' with {connection: c} %}
                     {% if c.lastStatus == 'error' and c.lastMessage %}<div class="small text-danger text-truncate mt-1" style="max-width: 16rem" title="{{ c.lastMessage }}">{{ c.lastMessage }}</div>{% endif %}
                 </td>
-                <td class="text-end text-nowrap">
-                    <a href="{{ path('connection_edit', {id: c.id}) }}" class="btn btn-white btn-icon btn-sm" title="Bearbeiten"><i class="bi bi-pencil"></i></a>
-                    <form class="d-inline" method="post" action="{{ path('connection_delete', {id: c.id}) }}" onsubmit="return confirm('Verbindung wirklich löschen? Konfiguration und Protokoll werden entfernt; lokale Dateien bleiben erhalten.');">
-                        <input type="hidden" name="_token" value="{{ csrf_token('delete' ~ c.id) }}">
-                        <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Verbindung löschen</button>
-                    </form>
-                </td>
+                <td class="text-end"><a href="{{ path('connection_edit', {id: c.id}) }}" class="btn btn-white btn-icon btn-sm" title="Bearbeiten"><i class="bi bi-pencil"></i></a></td>
             </tr>
         {% else %}
             <tr><td colspan="7" class="table-empty">

@@ -88,12 +88,13 @@ class EdiConnectionController extends AbstractController
     public function edit(Request $request, EdiConnection $connection): Response
     {
         $oldHost = $connection->getHost().':'.$connection->getPort();
+        $oldFingerprint = $connection->getHostKeyFingerprint();
         $form = $this->createForm(EdiConnectionType::class, $connection, ['is_edit' => true]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $this->applySecrets($form, $connection) && $form->isValid()) {
             // Neuer Server -> alten Host-Key nicht weiterverwenden, sofern nicht explizit eingetragen
-            if ($oldHost !== $connection->getHost().':'.$connection->getPort() && !$form->get('hostKeyFingerprint')->isDirty()) {
+            if ($oldHost !== $connection->getHost().':'.$connection->getPort() && $oldFingerprint === $connection->getHostKeyFingerprint()) {
                 $connection->setHostKeyFingerprint(null);
             }
             $this->em->flush();
