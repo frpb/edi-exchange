@@ -158,12 +158,14 @@ a { text-decoration: none; }
 .directory-item[data-direction="outbound"] { border-left-color: var(--app-out); }
 .directory-item .card-body { padding: 1rem 1.25rem .25rem; }
 .input-prefix { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: .78rem; color: var(--app-muted); background: #f9fafb; }
+/* Aktionsleiste unter den Formular-Cards: gleiche Breite wie die Cards (bündig links/rechts),
+   bleibt beim Scrollen unten sichtbar. Hintergrund = Seitenhintergrund, damit kein grauer Balken entsteht,
+   aber gescrollte Inhalte nicht durchscheinen; nur eine feine Linie trennt sie vom Inhalt. */
 .form-actions {
-    position: sticky; bottom: 0; z-index: 10; margin: 1.5rem -2rem -3rem; padding: .9rem 2rem;
-    background: rgba(255,255,255,.92); backdrop-filter: blur(6px); border-top: 1px solid var(--app-border);
-    display: flex; gap: .5rem; justify-content: flex-end;
+    position: sticky; bottom: 0; z-index: 10; margin: 1.5rem 0 0; padding: .9rem 0 1rem;
+    background: var(--app-bg); border-top: 1px solid var(--app-border);
+    display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; align-items: center;
 }
-@media (max-width: 991.98px) { .form-actions { margin: 1.5rem -1rem -2rem; padding: .75rem 1rem; } }
 .auth-choice .form-check { padding: 0; margin: 0; }
 .auth-choice { display: flex; gap: .5rem; }
 

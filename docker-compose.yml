@@ -3,8 +3,10 @@
 # Läuft ohne Konfiguration:
 #   docker compose up -d --build      (oder in Portainer: Stacks -> Add stack -> Repository)
 #
+# Startreihenfolge:
+#   init (Secrets) -> database (healthy) -> init-db (Migrationen, beendet sich) -> web, worker, scheduler
 # Beim ersten Start werden DB-Passwörter, Schlüssel und das Admin-Passwort automatisch erzeugt.
-# Das Admin-Passwort steht im Log des Containers "init" (Portainer: Container -> init -> Logs).
+# Das Admin-Passwort steht im Log des Containers "init" (Portainer: Container -> edi-init -> Logs).
 #
 # Optionale Umgebungsvariablen (in Portainer unter "Environment variables"):
 #   EDI_DATA_PATH   Host-Pfad des EDI-Laufwerks          (Standard: /mnt/edi, wird bei Bedarf angelegt)
@@ -38,6 +40,9 @@ x-app: &app
   depends_on:
     database:
       condition: service_healthy
+    # Web, Worker und Scheduler starten erst, wenn die Migrationen erfolgreich durchgelaufen sind
+    init-db:
+      condition: service_completed_successfully
 
 services:
   # Erzeugt beim ersten Start alle Zugangsdaten und beendet sich danach.
@@ -54,7 +59,24 @@ services:
     volumes:
       - secrets:/secrets
 
-  # Website (Apache + PHP). Führt beim Start die Datenbank-Migrationen aus.
+  # Zweiter Init-Schritt, sobald die Datenbank bereit ist: Migrationen, Messenger-Tabellen, erster Admin.
+  # Beendet sich danach. Läuft bei jedem "docker compose up" / Redeploy erneut (ohne neue Migrationen: nichts zu tun).
+  # Kann nicht Teil von "init" sein, weil die Datenbank erst mit den dort erzeugten Passwörtern startet.
+  init-db:
+    container_name: edi-init-db
+    build: .
+    image: edi-sftp-app:latest
+    pull_policy: build
+    command: ["init-db"]
+    restart: "no"
+    environment: *app-env
+    volumes:
+      - secrets:/secrets
+    depends_on:
+      database:
+        condition: service_healthy
+
+  # Website (Apache + PHP)
   web:
     container_name: edi-web
     <<: *app
@@ -74,9 +96,6 @@ services:
     <<: *app
     user: www-data
     command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=256M", "-v"]
-    depends_on:
-      web:
-        condition: service_healthy
 
   # Symfony Scheduler: prüft jede Minute, welche Verbindungen fällig sind. Nur EINE Instanz betreiben!
   scheduler:
@@ -84,9 +103,6 @@ services:
     <<: *app
     user: www-data
     command: ["php", "bin/console", "messenger:consume", "scheduler_default", "--time-limit=3600", "-v"]
-    depends_on:
-      web:
-        condition: service_healthy
 
   database:
     container_name: edi-db
