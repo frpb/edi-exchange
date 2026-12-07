@@ -1,4 +1,4 @@
-# Active EDI SFTP Client
+# EDI SFTP
 
 [![Spenden mit PayPal](https://img.shields.io/badge/Spenden-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/frpi)
 
@@ -110,7 +110,7 @@ ihn löschen. Das eigene Konto lässt sich dort weder löschen noch herabstufen.
 
 | Berechtigung      | Darf                                                                                              |
 |-------------------|---------------------------------------------------------------------------------------------------|
-| **Administrator** | alles: Verbindungen anlegen/bearbeiten/löschen, testen, ausführen, Protokoll löschen, Benutzerverwaltung |
+| **Administrator** | alles: Verbindungen anlegen/kopieren/bearbeiten/löschen, testen, ausführen, Protokoll löschen, Benutzerverwaltung |
 | **Benutzer**      | Verbindungen, Details und Protokoll ansehen, Verbindungen in der Liste per Schalter ein-/ausschalten, eigenes Passwort und MFA |
 
 Protokoll löschen: Seite *Protokoll* → „Protokoll löschen“. Ist ein Filter gesetzt (Verbindung, Status, Richtung,

@@ -146,6 +146,64 @@ class EdiConnectionControllerTest extends WebTestCase
         self::assertSame('SHA256:new', $c->getHostKeyFingerprint());
     }
 
+    public function testCopyConnection(): void
+    {
+        $enc = static::getContainer()->get(SecretEncryptor::class);
+        $c = (new EdiConnection())->setName('Partner')->setHost('h')->setPort(2222)->setUsername('u')->setRootDirectory('partner')
+            ->setHostKeyFingerprint('SHA256:fp')->setDebugLog(true)->setIntervalMinutes(7)
+            ->setPasswordEncrypted($enc->encrypt('secret'));
+        $c->addDirectory((new \App\Entity\EdiDirectory())->setDirection(\App\Enum\Direction::Inbound)->setRemotePath('out')->setLocalPath('in')->setFilePattern('*.xml')->setPriority(3));
+        $c->addDirectory((new \App\Entity\EdiDirectory())->setDirection(\App\Enum\Direction::Outbound)->setRemotePath('in')->setLocalPath('out'));
+        $c->markRun('error', 'kaputt');
+        $this->em->persist($c);
+        $this->em->flush();
+        $id = $c->getId();
+
+        $crawler = $this->client->request('GET', '/');
+        self::assertCount(1, $crawler->filter('a[href="/connections/'.$id.'/copy"]'));
+
+        // Vorbelegt mit freiem Namen und Root-Verzeichnis, noch nichts gespeichert
+        $crawler = $this->client->request('GET', '/connections/'.$id.'/copy');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Verbindung kopieren');
+        $form = $crawler->selectButton('Verbindung anlegen')->form();
+        self::assertSame('Partner (Kopie)', $form['edi_connection[name]']->getValue());
+        self::assertSame('partner-kopie', $form['edi_connection[rootDirectory]']->getValue());
+        self::assertFalse($form['edi_connection[active]']->hasValue());
+        self::assertCount(1, $this->em->getRepository(EdiConnection::class)->findAll());
+
+        $form['edi_connection[name]'] = 'Partner Zwei';
+        $form['edi_connection[rootDirectory]'] = 'partner2';
+        $this->client->submit($form);
+        self::assertResponseRedirects();
+
+        $this->em->clear();
+        /** @var EdiConnection $copy */
+        $copy = $this->em->getRepository(EdiConnection::class)->findOneBy(['name' => 'Partner Zwei']);
+        self::assertNotNull($copy);
+        self::assertNotSame($id, $copy->getId());
+        self::assertFalse($copy->isActive());
+        self::assertTrue($copy->isDebugLog());
+        self::assertSame(['h', 2222, 'u', 'SHA256:fp', 7], [$copy->getHost(), $copy->getPort(), $copy->getUsername(), $copy->getHostKeyFingerprint(), $copy->getIntervalMinutes()]);
+        self::assertSame('secret', $enc->decrypt($copy->getPasswordEncrypted()));
+        self::assertNull($copy->getLastStatus());
+        self::assertCount(2, $copy->getDirectories());
+        $first = $copy->getDirectories()->first();
+        self::assertSame(['out', 'in', '*.xml', 3], [$first->getRemotePath(), $first->getLocalPath(), $first->getFilePattern(), $first->getPriority()]);
+        self::assertDirectoryExists(static::getContainer()->getParameter('kernel.project_dir').'/var/edi_test/partner2/in/save');
+
+        // Vorlage unverändert, zweite Kopie bekommt die nächste freie Bezeichnung
+        $original = $this->em->find(EdiConnection::class, $id);
+        self::assertSame('partner', $original->getRootDirectory());
+        self::assertCount(2, $original->getDirectories());
+        $copy->setName('Partner (Kopie)')->setRootDirectory('partner-kopie');
+        $this->em->flush();
+        $crawler = $this->client->request('GET', '/connections/'.$id.'/copy');
+        $form = $crawler->selectButton('Verbindung anlegen')->form();
+        self::assertSame('Partner (Kopie) 2', $form['edi_connection[name]']->getValue());
+        self::assertSame('partner-kopie-2', $form['edi_connection[rootDirectory]']->getValue());
+    }
+
     public function testDeleteConnectionFromEditForm(): void
     {
         $c = (new EdiConnection())->setName('Partner')->setHost('h')->setUsername('u')->setRootDirectory('partner');

@@ -66,7 +66,7 @@
                     {% include 'connection/_status.html.twig' with {connection: c} %}
                     {% if c.lastStatus == 'error' and c.lastMessage %}<div class="small text-danger text-truncate mt-1" style="max-width: 16rem" title="{{ c.lastMessage }}">{{ c.lastMessage }}</div>{% endif %}
                 </td>
-                <td class="text-end">{% if is_granted('ROLE_ADMIN') %}<a href="{{ path('connection_edit', {id: c.id}) }}" class="btn btn-white btn-icon btn-sm" title="Bearbeiten"><i class="bi bi-pencil"></i></a>{% endif %}</td>
+                <td class="text-end text-nowrap">{% if is_granted('ROLE_ADMIN') %}<a href="{{ path('connection_copy', {id: c.id}) }}" class="btn btn-white btn-icon btn-sm" title="Kopieren" aria-label="Kopieren"><i class="bi bi-copy"></i></a> <a href="{{ path('connection_edit', {id: c.id}) }}" class="btn btn-white btn-icon btn-sm" title="Bearbeiten"><i class="bi bi-pencil"></i></a>{% endif %}</td>
             </tr>
         {% else %}
             <tr><td colspan="8" class="table-empty">

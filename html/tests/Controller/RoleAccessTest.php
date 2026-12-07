@@ -48,6 +48,7 @@ class RoleAccessTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertCount(0, $crawler->filter('a[href="/connections/new"]'));
         self::assertCount(0, $crawler->filter('a[href="/connections/'.$id.'/edit"]'));
+        self::assertCount(0, $crawler->filter('a[href="/connections/'.$id.'/copy"]'));
         self::assertCount(0, $crawler->filter('a[href="/users"]'));
         self::assertCount(1, $crawler->filter('.app-disks .app-disk-bar'));
         self::assertCount(1, $crawler->filter('form[action="/connections/'.$id.'/toggle"]'));
@@ -74,6 +75,7 @@ class RoleAccessTest extends WebTestCase
         foreach ([
             ['GET', '/connections/new'],
             ['GET', '/connections/'.$id.'/edit'],
+            ['GET', '/connections/'.$id.'/copy'],
             ['POST', '/connections/'.$id.'/delete'],
             ['POST', '/connections/'.$id.'/run'],
             ['POST', '/connections/'.$id.'/test'],

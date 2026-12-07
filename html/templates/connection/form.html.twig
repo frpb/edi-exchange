@@ -1,17 +1,26 @@
 {% extends 'base.html.twig' %}
 {% form_theme form 'bootstrap_5_layout.html.twig' %}
-{% block title %}{{ connection.id ? 'Bearbeiten: ' ~ connection.name : 'Neue Verbindung' }}{% endblock %}
+{% set copyOf = copyOf ?? null %}
+{% block title %}{{ connection.id ? 'Bearbeiten: ' ~ connection.name : (copyOf ? 'Kopie: ' ~ copyOf.name : 'Neue Verbindung') }}{% endblock %}
 {% block body %}
 <div class="page-header">
     <div>
         <nav aria-label="breadcrumb"><ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{{ path('connection_index') }}">Verbindungen</a></li>
             {% if connection.id %}<li class="breadcrumb-item"><a href="{{ path('connection_show', {id: connection.id}) }}">{{ connection.name }}</a></li>{% endif %}
-            <li class="breadcrumb-item active">{{ connection.id ? 'Bearbeiten' : 'Neu' }}</li>
+            {% if copyOf %}<li class="breadcrumb-item"><a href="{{ path('connection_show', {id: copyOf.id}) }}">{{ copyOf.name }}</a></li>{% endif %}
+            <li class="breadcrumb-item active">{{ connection.id ? 'Bearbeiten' : (copyOf ? 'Kopieren' : 'Neu') }}</li>
         </ol></nav>
-        <h1 class="page-title">{{ connection.id ? 'Verbindung bearbeiten' : 'Neue Verbindung' }}</h1>
+        <h1 class="page-title">{{ connection.id ? 'Verbindung bearbeiten' : (copyOf ? 'Verbindung kopieren' : 'Neue Verbindung') }}</h1>
     </div>
 </div>
+{% if copyOf %}
+    <div class="alert alert-info"><i class="bi bi-copy"></i>
+        <div>Alle Einstellungen, Zugangsdaten und Verzeichnisse von <strong>{{ copyOf.name }}</strong> sind übernommen.
+        Bitte Name und lokales Root-Verzeichnis prüfen und anpassen. Die Kopie ist zunächst <strong>inaktiv</strong>, damit sie nicht
+        mit unfertigen Einstellungen abruft. Gespeichert wird erst mit „Verbindung anlegen“.</div>
+    </div>
+{% endif %}
 
 {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
 {% if not form.vars.valid %}
@@ -92,7 +101,7 @@
         {# Öffnet nur den Dialog – das eigentliche Lösch-Formular liegt außerhalb dieses Formulars #}
         <button type="button" class="btn btn-outline-danger me-auto" data-bs-toggle="modal" data-bs-target="#delete-connection-modal"><i class="bi bi-trash"></i> Löschen</button>
     {% endif %}
-    <a href="{{ connection.id ? path('connection_show', {id: connection.id}) : path('connection_index') }}" class="btn btn-white">Abbrechen</a>
+    <a href="{{ connection.id ? path('connection_show', {id: connection.id}) : (copyOf ? path('connection_show', {id: copyOf.id}) : path('connection_index')) }}" class="btn btn-white">Abbrechen</a>
     <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> {{ connection.id ? 'Änderungen speichern' : 'Verbindung anlegen' }}</button>
 </div>
 {{ form_end(form) }}

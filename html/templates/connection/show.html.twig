@@ -20,6 +20,7 @@
             <input type="hidden" name="_token" value="{{ csrf_token('run' ~ connection.id) }}">
             <button class="btn btn-white"><i class="bi bi-play-fill"></i> Jetzt ausführen</button>
         </form>
+        <a href="{{ path('connection_copy', {id: connection.id}) }}" class="btn btn-white"><i class="bi bi-copy"></i> Kopieren</a>
         <a href="{{ path('connection_edit', {id: connection.id}) }}" class="btn btn-primary"><i class="bi bi-pencil"></i> Bearbeiten</a>
     </div>
     {% endif %}

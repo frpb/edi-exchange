@@ -111,6 +111,43 @@ class EdiConnectionController extends AbstractController
         return $this->render('connection/form.html.twig', ['form' => $form, 'connection' => $connection]);
     }
 
+    /** Verbindung kopieren: Formular mit allen Einstellungen der Vorlage, gespeichert wird erst beim Absenden. */
+    #[Route('/connections/{id}/copy', name: 'connection_copy', methods: ['GET', 'POST'], requirements: ['id' => '\d+'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function copy(Request $request, EdiConnection $source, EdiConnectionRepository $repo): Response
+    {
+        $connection = $source->createCopy(
+            $this->freeValue($source->getName().' (Kopie)', ' ', 100, fn (string $v) => null !== $repo->findOneBy(['name' => $v])),
+            $this->freeValue($source->getRootDirectory().'-kopie', '-', 100, fn (string $v) => null !== $repo->findOneBy(['rootDirectory' => $v])),
+        );
+
+        $form = $this->createForm(EdiConnectionType::class, $connection, ['is_edit' => true]);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $this->applySecrets($form, $connection) && $form->isValid()) {
+            $this->em->persist($connection);
+            $this->em->flush();
+            $this->storage->ensureStructure($connection);
+            $this->addFlash('success', sprintf('Verbindung "%s" wurde als Kopie von "%s" angelegt.', $connection->getName(), $source->getName()));
+
+            return $this->redirectToRoute('connection_show', ['id' => $connection->getId()]);
+        }
+
+        return $this->render('connection/form.html.twig', ['form' => $form, 'connection' => $connection, 'copyOf' => $source]);
+    }
+
+    /** Erster freier Wert: "x", "x 2", "x 3" … (auf die Feldlänge gekürzt) */
+    private function freeValue(string $base, string $separator, int $maxLength, callable $taken): string
+    {
+        for ($i = 1; ; ++$i) {
+            $suffix = 1 === $i ? '' : $separator.$i;
+            $value = mb_substr($base, 0, $maxLength - mb_strlen($suffix)).$suffix;
+            if (!$taken($value)) {
+                return $value;
+            }
+        }
+    }
+
     #[Route('/connections/{id}/delete', name: 'connection_delete', methods: ['POST'], requirements: ['id' => '\d+'])]
     #[IsGranted('ROLE_ADMIN')]
     public function delete(Request $request, EdiConnection $connection): Response

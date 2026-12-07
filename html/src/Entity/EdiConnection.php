@@ -214,6 +214,44 @@ class EdiConnection
     public function getUpdatedAt(): \DateTimeImmutable { return $this->updatedAt; }
 
     /** @return Collection<int, EdiDirectory> */
+    /**
+     * Neue, noch nicht gespeicherte Verbindung mit denselben Einstellungen und Verzeichnissen.
+     * Laufzeitdaten (letzter Lauf, Status) werden nicht übernommen, die Kopie ist zunächst inaktiv.
+     */
+    public function createCopy(string $name, string $rootDirectory): self
+    {
+        $copy = (new self())
+            ->setName($name)
+            ->setActive(false)
+            ->setDebugLog($this->debugLog)
+            ->setHost($this->host)
+            ->setPort($this->port)
+            ->setUsername($this->username)
+            ->setAuthType($this->authType)
+            ->setPasswordEncrypted($this->passwordEncrypted)
+            ->setPrivateKeyEncrypted($this->privateKeyEncrypted)
+            ->setPrivateKeyPassphraseEncrypted($this->privateKeyPassphraseEncrypted)
+            ->setHostKeyFingerprint($this->hostKeyFingerprint)
+            ->setRootDirectory($rootDirectory)
+            ->setRemoteRootDirectory($this->remoteRootDirectory)
+            ->setIntervalMinutes($this->intervalMinutes)
+            ->setTimeoutSeconds($this->timeoutSeconds);
+
+        foreach ($this->directories as $directory) {
+            $copy->addDirectory((new EdiDirectory())
+                ->setDirection($directory->getDirection())
+                ->setRemotePath($directory->getRemotePath())
+                ->setLocalPath($directory->getLocalPath())
+                ->setFilePattern($directory->getFilePattern())
+                ->setRemoteAfterDownload($directory->getRemoteAfterDownload())
+                ->setUploadWithTempName($directory->isUploadWithTempName())
+                ->setOverwriteExisting($directory->isOverwriteExisting())
+                ->setPriority($directory->getPriority()));
+        }
+
+        return $copy;
+    }
+
     public function getDirectories(): Collection { return $this->directories; }
 
     public function addDirectory(EdiDirectory $directory): static
