@@ -7,7 +7,7 @@
         <p class="page-subtitle">Alle Übertragungen und Meldungen, neueste zuerst (max. 500 Einträge).</p>
     </div>
     {% if is_granted('ROLE_ADMIN') and total > 0 %}
-        {% set filtered = filter.connection or filter.status or filter.direction or filter.q %}
+        {% set filtered = filter.connection or filter.status or filter.direction or filter.q or filter.from or filter.to %}
         <form method="post" action="{{ path('log_delete') }}"
               onsubmit="return confirm('{{ filtered ? total ~ ' gefilterte Protokolleinträge' : 'Das gesamte Protokoll (' ~ total ~ ' Einträge)' }} wirklich löschen? Das kann nicht rückgängig gemacht werden.');">
             <input type="hidden" name="_token" value="{{ csrf_token('delete-logs') }}">
@@ -15,6 +15,8 @@
             <input type="hidden" name="status" value="{{ filter.status ? filter.status.value }}">
             <input type="hidden" name="direction" value="{{ filter.direction ? filter.direction.value }}">
             <input type="hidden" name="q" value="{{ filter.q }}">
+            <input type="hidden" name="from" value="{{ filter.from }}">
+            <input type="hidden" name="to" value="{{ filter.to }}">
             <button class="btn btn-outline-danger"><i class="bi bi-trash"></i> {{ filtered ? 'Gefilterte Einträge löschen' : 'Protokoll löschen' }} ({{ total }})</button>
         </form>
     {% endif %}
@@ -26,23 +28,29 @@
             <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
             <input type="search" name="q" value="{{ filter.q }}" class="form-control" placeholder="Datei oder Meldung suchen…">
         </div>
-        <select name="connection" class="form-select" onchange="this.form.submit()">
+        <select name="connection" class="form-select">
             <option value="">Alle Verbindungen</option>
             {% for c in connections %}<option value="{{ c.id }}" {{ filter.connection == c.id ? 'selected' }}>{{ c.name }}</option>{% endfor %}
         </select>
-        <select name="status" class="form-select" onchange="this.form.submit()">
+        <select name="status" class="form-select">
             <option value="">Alle Status</option>
             <option value="success" {{ filter.status and filter.status.value == 'success' ? 'selected' }}>OK</option>
             <option value="error" {{ filter.status and filter.status.value == 'error' ? 'selected' }}>Fehler</option>
             <option value="skipped" {{ filter.status and filter.status.value == 'skipped' ? 'selected' }}>Übersprungen</option>
         </select>
-        <select name="direction" class="form-select" onchange="this.form.submit()">
+        <select name="direction" class="form-select">
             <option value="">Alle Richtungen</option>
             <option value="inbound" {{ filter.direction and filter.direction.value == 'inbound' ? 'selected' }}>Eingehend</option>
             <option value="outbound" {{ filter.direction and filter.direction.value == 'outbound' ? 'selected' }}>Ausgehend</option>
         </select>
+        <div class="input-group date-range">
+            <span class="input-group-text bg-white" title="Zeitraum"><i class="bi bi-calendar3"></i></span>
+            <input type="date" name="from" value="{{ filter.from }}" class="form-control" aria-label="von" title="von" max="{{ 'now'|date('Y-m-d') }}">
+            <span class="input-group-text bg-white">bis</span>
+            <input type="date" name="to" value="{{ filter.to }}" class="form-control" aria-label="bis" title="bis (einschließlich)">
+        </div>
         <button class="btn btn-white"><i class="bi bi-funnel"></i> Filtern</button>
-        {% if filter.connection or filter.status or filter.direction or filter.q %}
+        {% if filter.connection or filter.status or filter.direction or filter.q or filter.from or filter.to %}
             <a href="{{ path('log_index') }}" class="btn btn-link btn-sm text-muted">Zurücksetzen</a>
         {% endif %}
         <span class="ms-auto small text-muted" data-live="log-count">{{ logs|length }}{% if total > logs|length %} von {{ total }}{% endif %} Einträge</span>

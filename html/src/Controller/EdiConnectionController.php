@@ -209,8 +209,8 @@ class EdiConnectionController extends AbstractController
         $connection = $filter['connection'] ? $connections->find($filter['connection']) : null;
 
         return $this->render('connection/logs.html.twig', [
-            'logs' => $logs->findLatest($connection, 500, $filter['status'], $filter['direction'], $filter['q']),
-            'total' => $logs->countMatching($connection, $filter['status'], $filter['direction'], $filter['q']),
+            'logs' => $logs->findLatest($connection, 500, $filter['status'], $filter['direction'], $filter['q'], $filter['fromDate'], $filter['untilDate']),
+            'total' => $logs->countMatching($connection, $filter['status'], $filter['direction'], $filter['q'], $filter['fromDate'], $filter['untilDate']),
             'connections' => $connections->findBy([], ['name' => 'ASC']),
             'filter' => $filter,
         ]);
@@ -227,6 +227,8 @@ class EdiConnectionController extends AbstractController
             'status' => $filter['status']?->value,
             'direction' => $filter['direction']?->value,
             'q' => $filter['q'],
+            'from' => $filter['from'],
+            'to' => $filter['to'],
         ], static fn ($v) => null !== $v && '' !== $v);
 
         if (!$this->isCsrfTokenValid('delete-logs', $request->getPayload()->getString('_token'))) {
@@ -236,24 +238,46 @@ class EdiConnectionController extends AbstractController
         }
 
         $connection = $filter['connection'] ? $connections->find($filter['connection']) : null;
-        $count = $logs->deleteMatching($connection, $filter['status'], $filter['direction'], $filter['q']);
+        $count = $logs->deleteMatching($connection, $filter['status'], $filter['direction'], $filter['q'], $filter['fromDate'], $filter['untilDate']);
         $this->addFlash('success', sprintf('%d Protokolleintr%s gelöscht.', $count, 1 === $count ? 'ag' : 'äge'));
 
         return $this->redirectToRoute('log_index', $back, Response::HTTP_SEE_OTHER);
     }
 
-    /** @return array{connection: ?int, status: ?TransferStatus, direction: ?Direction, q: string} */
+    /**
+     * Filter des Protokolls aus GET-Parametern (Anzeige) bzw. POST-Feldern (Löschen).
+     * Zeitraum: "from"/"to" als Datum (JJJJ-MM-TT), "bis" zählt einschließlich des ganzen Tages.
+     *
+     * @return array{connection: ?int, status: ?TransferStatus, direction: ?Direction, q: string, from: ?string, to: ?string, fromDate: ?\DateTimeImmutable, untilDate: ?\DateTimeImmutable}
+     */
     private function logFilter(InputBag $params): array
     {
         // getInt() wirft bei leerem/ungültigem Wert ("Alle Verbindungen" sendet connection=) eine Exception
         $connectionId = $params->getString('connection');
+
+        $from = self::parseDate($params->getString('from'));
+        $to = self::parseDate($params->getString('to'));
+        if (null !== $from && null !== $to && $from > $to) {
+            [$from, $to] = [$to, $from];   // vertauscht eingegeben
+        }
 
         return [
             'connection' => ctype_digit($connectionId) && (int) $connectionId > 0 ? (int) $connectionId : null,
             'status' => TransferStatus::tryFrom($params->getString('status')),
             'direction' => Direction::tryFrom($params->getString('direction')),
             'q' => trim($params->getString('q')),
+            'from' => $from?->format('Y-m-d'),
+            'to' => $to?->format('Y-m-d'),
+            'fromDate' => $from,
+            'untilDate' => $to?->modify('+1 day'),
         ];
+    }
+
+    private static function parseDate(string $value): ?\DateTimeImmutable
+    {
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', trim($value));
+
+        return false !== $date && $date->format('Y-m-d') === trim($value) ? $date : null;
     }
 
     /**

@@ -113,6 +113,37 @@ class RoleAccessTest extends WebTestCase
         self::assertSame(0, $this->em->getRepository(TransferLog::class)->count([]));
     }
 
+    public function testLogDateRangeFilterAndDelete(): void
+    {
+        $this->client->loginUser(self::createUser($this->em));
+        $conn = $this->em->getConnection();
+        // Einträge auf feste Tage legen: 01.12., 03.12., 05.12.
+        $ids = $conn->fetchFirstColumn('SELECT id FROM transfer_log ORDER BY id');
+        foreach (['2026-12-01 10:00:00', '2026-12-03 23:59:00', '2026-12-05 08:00:00'] as $i => $ts) {
+            $conn->executeStatement('UPDATE transfer_log SET created_at = ? WHERE id = ?', [$ts, $ids[$i]]);
+        }
+
+        // "bis" zählt einschließlich des ganzen Tages
+        $crawler = $this->client->request('GET', '/logs?from=2026-12-02&to=2026-12-03');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('[data-live="log-count"]', '1 Einträge');
+        self::assertSame('2026-12-02', $crawler->filter('input[name=from]')->first()->attr('value'));
+
+        // Vertauscht eingegeben -> wird getauscht
+        $this->client->request('GET', '/logs?from=2026-12-05&to=2026-12-01');
+        self::assertSelectorTextContains('[data-live="log-count"]', '3 Einträge');
+
+        // Nur "von", ungültiges Datum wird ignoriert
+        $this->client->request('GET', '/logs?from=2026-12-04&to=quatsch');
+        self::assertSelectorTextContains('[data-live="log-count"]', '1 Einträge');
+
+        // Löschen berücksichtigt den Zeitraum
+        $crawler = $this->client->request('GET', '/logs?to=2026-12-03');
+        $this->client->submit($crawler->filter('form[action="/logs/delete"]')->form());
+        self::assertResponseRedirects('/logs?to=2026-12-03');
+        self::assertSame(1, $this->em->getRepository(TransferLog::class)->count([]));
+    }
+
     private function log(EdiConnection $c, TransferStatus $status): TransferLog
     {
         return new TransferLog($c, $status, message: 'Test '.$status->value);

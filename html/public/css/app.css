@@ -147,6 +147,8 @@ a { text-decoration: none; }
 .filter-bar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; padding: .85rem 1.25rem; border-bottom: 1px solid var(--app-border); background: #fff; border-radius: .65rem .65rem 0 0; }
 .filter-bar .form-select, .filter-bar .form-control { width: auto; min-width: 150px; font-size: .85rem; }
 .filter-bar .search { min-width: 240px; flex: 1; max-width: 360px; }
+.filter-bar .date-range { width: auto; flex-wrap: nowrap; }
+.filter-bar .date-range .form-control { min-width: 0; width: 9.5rem; }
 
 /* ---------- Formulare ---------- */
 .form-label { font-weight: 500; font-size: .84rem; margin-bottom: .3rem; color: #374151; }

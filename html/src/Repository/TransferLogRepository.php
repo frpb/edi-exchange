@@ -21,7 +21,7 @@ class TransferLogRepository extends ServiceEntityRepository
     }
 
     /** @return TransferLog[] */
-    public function findLatest(?EdiConnection $connection = null, int $limit = 100, ?TransferStatus $status = null, ?Direction $direction = null, ?string $search = null): array
+    public function findLatest(?EdiConnection $connection = null, int $limit = 100, ?TransferStatus $status = null, ?Direction $direction = null, ?string $search = null, ?\DateTimeImmutable $from = null, ?\DateTimeImmutable $until = null): array
     {
         $qb = $this->createQueryBuilder('l')
             ->addSelect('c')
@@ -29,26 +29,26 @@ class TransferLogRepository extends ServiceEntityRepository
             ->orderBy('l.createdAt', 'DESC')
             ->addOrderBy('l.id', 'DESC')
             ->setMaxResults($limit);
-        $this->applyFilter($qb, $connection, $status, $direction, $search);
+        $this->applyFilter($qb, $connection, $status, $direction, $search, $from, $until);
 
         return $qb->getQuery()->getResult();
     }
 
     /** Anzahl der Einträge, die zum Filter passen (ohne Limit). */
-    public function countMatching(?EdiConnection $connection = null, ?TransferStatus $status = null, ?Direction $direction = null, ?string $search = null): int
+    public function countMatching(?EdiConnection $connection = null, ?TransferStatus $status = null, ?Direction $direction = null, ?string $search = null, ?\DateTimeImmutable $from = null, ?\DateTimeImmutable $until = null): int
     {
         $qb = $this->createQueryBuilder('l')->select('COUNT(l.id)');
-        $this->applyFilter($qb, $connection, $status, $direction, $search);
+        $this->applyFilter($qb, $connection, $status, $direction, $search, $from, $until);
 
         return (int) $qb->getQuery()->getSingleScalarResult();
     }
 
     /** Löscht alle Einträge, die zum Filter passen (ohne Filter: alle). Gibt die Anzahl zurück. */
-    public function deleteMatching(?EdiConnection $connection = null, ?TransferStatus $status = null, ?Direction $direction = null, ?string $search = null): int
+    public function deleteMatching(?EdiConnection $connection = null, ?TransferStatus $status = null, ?Direction $direction = null, ?string $search = null, ?\DateTimeImmutable $from = null, ?\DateTimeImmutable $until = null): int
     {
         // DQL-DELETE kann keine Joins – daher über die IDs
         $qb = $this->createQueryBuilder('l')->select('l.id');
-        $this->applyFilter($qb, $connection, $status, $direction, $search);
+        $this->applyFilter($qb, $connection, $status, $direction, $search, $from, $until);
         $ids = array_column($qb->getQuery()->getScalarResult(), 'id');
 
         $deleted = 0;
@@ -64,8 +64,18 @@ class TransferLogRepository extends ServiceEntityRepository
         return $deleted;
     }
 
-    private function applyFilter(QueryBuilder $qb, ?EdiConnection $connection, ?TransferStatus $status, ?Direction $direction, ?string $search): void
+    /**
+     * @param ?\DateTimeImmutable $from  ab diesem Zeitpunkt (einschließlich)
+     * @param ?\DateTimeImmutable $until bis vor diesen Zeitpunkt (ausschließlich)
+     */
+    private function applyFilter(QueryBuilder $qb, ?EdiConnection $connection, ?TransferStatus $status, ?Direction $direction, ?string $search, ?\DateTimeImmutable $from = null, ?\DateTimeImmutable $until = null): void
     {
+        if (null !== $from) {
+            $qb->andWhere('l.createdAt >= :from')->setParameter('from', $from);
+        }
+        if (null !== $until) {
+            $qb->andWhere('l.createdAt < :until')->setParameter('until', $until);
+        }
         if (null !== $connection) {
             $qb->andWhere('l.connection = :c')->setParameter('c', $connection);
         }
