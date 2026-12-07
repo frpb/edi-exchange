@@ -113,4 +113,28 @@ class EdiConnectionControllerTest extends WebTestCase
         self::assertInstanceOf(ProcessEdiConnection::class, $sent[0]->getMessage());
         self::assertTrue($sent[0]->getMessage()->force);
     }
+
+    public function testDeleteConnectionFromOverview(): void
+    {
+        $c = (new EdiConnection())->setName('Partner')->setHost('h')->setUsername('u')->setRootDirectory('partner');
+        $this->em->persist($c);
+        $this->em->flush();
+        $id = $c->getId();
+        $root = static::getContainer()->getParameter('kernel.project_dir').'/var/edi_test/partner';
+        (new Filesystem())->mkdir($root);
+
+        $crawler = $this->client->request('GET', '/');
+        $form = $crawler->selectButton('Verbindung löschen')->form();
+        self::assertStringContainsString('confirm(', $form->getFormNode()->getAttribute('onsubmit'));
+
+        $this->client->request('POST', '/connections/'.$id.'/delete', ['_token' => 'invalid']);
+        $this->em->clear();
+        self::assertNotNull($this->em->find(EdiConnection::class, $id));
+
+        $this->client->submit($form);
+        self::assertResponseRedirects('/');
+        $this->em->clear();
+        self::assertNull($this->em->find(EdiConnection::class, $id));
+        self::assertDirectoryExists($root);
+    }
 }
