@@ -86,7 +86,7 @@
     </div>
 </div>
 
-<div class="form-actions">
+<div class="form-actions{{ connection.id ? ' mb-0' : '' }}">
     <a href="{{ connection.id ? path('connection_show', {id: connection.id}) : path('connection_index') }}" class="btn btn-white">Abbrechen</a>
     <button class="btn btn-primary"><i class="bi bi-check-lg"></i> {{ connection.id ? 'Änderungen speichern' : 'Verbindung anlegen' }}</button>
 </div>
