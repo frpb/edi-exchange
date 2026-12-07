@@ -1,4 +1,4 @@
-# EDI SFTP
+# Active EDI SFTP Client
 
 [![Spenden mit PayPal](https://img.shields.io/badge/Spenden-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/frpi)
 
