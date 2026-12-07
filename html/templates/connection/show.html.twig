@@ -10,20 +10,22 @@
         <h1 class="page-title">{{ connection.name }} <span data-live="status">{% include 'connection/_status.html.twig' %}</span></h1>
         <p class="page-subtitle"><i class="bi bi-hdd-network"></i> {{ connection.username }}@{{ connection.host }}:{{ connection.port }}</p>
     </div>
-    {% if is_granted('ROLE_ADMIN') %}
     <div class="d-flex flex-wrap gap-2">
+        {% if is_granted('ROLE_ADMIN') %}
         <form method="post" action="{{ path('connection_test', {id: connection.id}) }}">
             <input type="hidden" name="_token" value="{{ csrf_token('test' ~ connection.id) }}">
             <button class="btn btn-white"><i class="bi bi-plug"></i> Verbindung testen</button>
         </form>
+        {% endif %}
         <form method="post" action="{{ path('connection_run', {id: connection.id}) }}">
             <input type="hidden" name="_token" value="{{ csrf_token('run' ~ connection.id) }}">
-            <button class="btn btn-white"><i class="bi bi-play-fill"></i> Jetzt ausführen</button>
+            <button class="btn {{ is_granted('ROLE_ADMIN') ? 'btn-white' : 'btn-primary' }}"><i class="bi bi-play-fill"></i> Jetzt ausführen</button>
         </form>
+        {% if is_granted('ROLE_ADMIN') %}
         <a href="{{ path('connection_copy', {id: connection.id}) }}" class="btn btn-white"><i class="bi bi-copy"></i> Kopieren</a>
         <a href="{{ path('connection_edit', {id: connection.id}) }}" class="btn btn-primary"><i class="bi bi-pencil"></i> Bearbeiten</a>
+        {% endif %}
     </div>
-    {% endif %}
 </div>
 
 <div data-live="last-error">

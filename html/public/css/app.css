@@ -228,4 +228,6 @@ tr.live-new > td { animation: live-new 3s ease-out; }
 /* ---------- Verbindungen ein-/ausschalten ---------- */
 .connection-toggle .form-switch .form-check-input { width: 2.4em; height: 1.3em; cursor: pointer; float: none; margin: 0; }
 .connection-toggle .form-check-input:checked { background-color: #16a34a; border-color: #16a34a; }
-tr.row-inactive > td:not(:first-child) { opacity: .55; }
+tr.row-inactive > td:not(:first-child):not(:nth-child(2)) { opacity: .55; }
+.select-col { width: 2.5rem; text-align: center; padding-right: 0 !important; }
+.select-hit { display: block; margin: -.75rem -.5rem; padding: .75rem .5rem; cursor: pointer; }

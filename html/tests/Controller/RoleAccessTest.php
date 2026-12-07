@@ -56,7 +56,8 @@ class RoleAccessTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/connections/'.$id);
         self::assertResponseIsSuccessful();
-        self::assertCount(0, $crawler->filter('form[action="/connections/'.$id.'/run"]'));
+        self::assertCount(1, $crawler->filter('form[action="/connections/'.$id.'/run"]'));
+        self::assertCount(0, $crawler->filter('form[action="/connections/'.$id.'/test"]'));
         $crawler = $this->client->request('GET', '/logs');
         self::assertResponseIsSuccessful();
         self::assertCount(0, $crawler->filter('form[action="/logs/delete"]'));
@@ -71,13 +72,18 @@ class RoleAccessTest extends WebTestCase
         $this->em->clear();
         self::assertFalse($this->em->find(EdiConnection::class, $id)->isActive());
 
+        // Ausführen erlaubt (Detailseite und Auswahl in der Liste)
+        $crawler = $this->client->request('GET', '/');
+        $this->client->submit($crawler->filter('#run-form')->form(), ['ids' => [(string) $id]]);
+        self::assertResponseRedirects('/');
+        self::assertCount(1, static::getContainer()->get('messenger.transport.async')->getSent());
+
         // Alles andere verboten
         foreach ([
             ['GET', '/connections/new'],
             ['GET', '/connections/'.$id.'/edit'],
             ['GET', '/connections/'.$id.'/copy'],
             ['POST', '/connections/'.$id.'/delete'],
-            ['POST', '/connections/'.$id.'/run'],
             ['POST', '/connections/'.$id.'/test'],
             ['POST', '/connections/'.$id.'/reset-hostkey'],
             ['POST', '/logs/delete'],

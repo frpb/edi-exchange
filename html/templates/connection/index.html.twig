@@ -28,14 +28,26 @@
     </div></a></div>
 </div>
 
+{# Formular für "Ausführen": Checkboxen und Play-Buttons der Tabelle gehören über form="run-form" dazu #}
+<form method="post" action="{{ path('connection_run_selected') }}" id="run-form" class="d-none">
+    <input type="hidden" name="_token" value="{{ csrf_token('run-connections') }}">
+</form>
 <div class="card mb-4">
-    <div class="card-header"><h2 class="card-title"><i class="bi bi-hdd-network"></i> Alle Verbindungen</h2></div>
+    <div class="card-header">
+        <h2 class="card-title"><i class="bi bi-hdd-network"></i> Alle Verbindungen</h2>
+        {% if connections is not empty %}
+        <button type="submit" form="run-form" class="btn btn-sm btn-white" id="run-selected" disabled title="Angehakte Verbindungen sofort ausführen">
+            <i class="bi bi-play-fill"></i> Ausgewählte ausführen <span class="badge text-bg-secondary ms-1" id="run-count">0</span>
+        </button>
+        {% endif %}
+    </div>
     <div class="table-responsive">
     <table class="table table-hover align-middle">
-        <thead><tr><th class="text-center" style="width: 4.5rem">Aktiv</th><th>Name</th><th>Server</th><th>Verzeichnisse</th><th>Intervall</th><th>Letzter Lauf</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th class="select-col"><input class="form-check-input" type="checkbox" id="select-all" aria-label="Alle auswählen" title="Alle auswählen"></th><th class="text-center" style="width: 4.5rem">Aktiv</th><th>Name</th><th>Server</th><th>Verzeichnisse</th><th>Intervall</th><th>Letzter Lauf</th><th>Status</th><th></th></tr></thead>
         <tbody data-live="connections">
         {% for c in connections %}
             <tr class="row-link{{ c.active ? '' : ' row-inactive' }}" data-href="{{ path('connection_show', {id: c.id}) }}">
+                <td class="select-col"><label class="select-hit"><input class="form-check-input run-select" type="checkbox" name="ids[]" value="{{ c.id }}" form="run-form" aria-label="{{ c.name }} auswählen"></label></td>
                 <td class="text-center">
                     <form method="post" action="{{ path('connection_toggle', {id: c.id}) }}" class="connection-toggle m-0">
                         <input type="hidden" name="_token" value="{{ csrf_token('toggle-connection') }}">
@@ -66,10 +78,10 @@
                     {% include 'connection/_status.html.twig' with {connection: c} %}
                     {% if c.lastStatus == 'error' and c.lastMessage %}<div class="small text-danger text-truncate mt-1" style="max-width: 16rem" title="{{ c.lastMessage }}">{{ c.lastMessage }}</div>{% endif %}
                 </td>
-                <td class="text-end text-nowrap">{% if is_granted('ROLE_ADMIN') %}<a href="{{ path('connection_copy', {id: c.id}) }}" class="btn btn-white btn-icon btn-sm" title="Kopieren" aria-label="Kopieren"><i class="bi bi-copy"></i></a> <a href="{{ path('connection_edit', {id: c.id}) }}" class="btn btn-white btn-icon btn-sm" title="Bearbeiten"><i class="bi bi-pencil"></i></a>{% endif %}</td>
+                <td class="text-end text-nowrap"><button type="submit" form="run-form" name="only" value="{{ c.id }}" class="btn btn-white btn-icon btn-sm" title="Jetzt ausführen" aria-label="{{ c.name }} jetzt ausführen"><i class="bi bi-play-fill"></i></button>{% if is_granted('ROLE_ADMIN') %} <a href="{{ path('connection_copy', {id: c.id}) }}" class="btn btn-white btn-icon btn-sm" title="Kopieren" aria-label="Kopieren"><i class="bi bi-copy"></i></a> <a href="{{ path('connection_edit', {id: c.id}) }}" class="btn btn-white btn-icon btn-sm" title="Bearbeiten"><i class="bi bi-pencil"></i></a>{% endif %}</td>
             </tr>
         {% else %}
-            <tr><td colspan="8" class="table-empty">
+            <tr><td colspan="9" class="table-empty">
                 <i class="bi bi-hdd-network"></i>
                 Noch keine Verbindungen angelegt.
                 {% if is_granted('ROLE_ADMIN') %}<div class="mt-3"><a href="{{ path('connection_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Erste Verbindung anlegen</a></div>{% endif %}
@@ -91,6 +103,43 @@
 
 {% block javascripts %}
 <script>
+    // Mehrfachauswahl zum Ausführen. Die Auswahl wird gemerkt, damit sie die Live-Aktualisierung übersteht.
+    (function () {
+        var selected = {};
+        var all = document.getElementById('select-all');
+        var button = document.getElementById('run-selected');
+        if (!all || !button) { return; }
+        function boxes() { return document.querySelectorAll('.run-select'); }
+        function update() {
+            var list = boxes(), checked = 0;
+            list.forEach(function (b) { if (b.checked) { checked++; } });
+            document.getElementById('run-count').textContent = checked;
+            button.disabled = checked === 0;
+            all.checked = list.length > 0 && checked === list.length;
+            all.indeterminate = checked > 0 && checked < list.length;
+        }
+        document.addEventListener('change', function (e) {
+            if (e.target === all) {
+                boxes().forEach(function (b) { b.checked = all.checked; selected[b.value] = all.checked; });
+            } else if (e.target.classList.contains('run-select')) {
+                selected[e.target.value] = e.target.checked;
+                e.target.blur();
+            } else { return; }
+            update();
+        });
+        document.addEventListener('live:updated', function () {
+            boxes().forEach(function (b) { b.checked = !!selected[b.value]; });
+            update();
+        });
+        // Beim Play-Button einer Zeile nur diese Verbindung schicken, nicht zusätzlich die angehakten
+        document.getElementById('run-form').addEventListener('submit', function (e) {
+            var only = e.submitter && e.submitter.name === 'only';
+            boxes().forEach(function (b) { b.disabled = only; });
+            setTimeout(function () { boxes().forEach(function (b) { b.disabled = false; }); }, 0);
+        });
+        update();
+    })();
+
     // Schieberegler "Aktiv": speichert sofort per fetch, ohne die Seite neu zu laden.
     // Per Delegation, damit es auch nach Live-Aktualisierungen der Tabelle funktioniert.
     document.addEventListener('change', function (e) {

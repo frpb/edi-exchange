@@ -199,8 +199,41 @@ class EdiConnectionController extends AbstractController
         return $this->redirectToRoute('connection_index', [], Response::HTTP_SEE_OTHER);
     }
 
+    /**
+     * Ausgewählte Verbindungen aus der Übersicht sofort ausführen (Administratoren und Benutzer).
+     * "only" = Play-Button einer einzelnen Zeile, sonst alle angehakten "ids[]".
+     */
+    #[Route('/connections/run', name: 'connection_run_selected', methods: ['POST'])]
+    public function runSelected(Request $request, EdiConnectionRepository $repo, MessageBusInterface $bus): Response
+    {
+        if (!$this->isCsrfTokenValid('run-connections', $request->getPayload()->getString('_token'))) {
+            $this->addFlash('danger', 'Die Sitzung ist abgelaufen. Bitte die Seite neu laden und erneut versuchen.');
+
+            return $this->redirectToRoute('connection_index', [], Response::HTTP_SEE_OTHER);
+        }
+
+        $only = $request->getPayload()->getInt('only');
+        $ids = $only > 0 ? [$only] : array_map('intval', $request->getPayload()->all('ids'));
+        $connections = [] === $ids ? [] : $repo->findBy(['id' => array_values(array_unique($ids))], ['name' => 'ASC']);
+
+        if ([] === $connections) {
+            $this->addFlash('warning', 'Bitte mindestens eine Verbindung auswählen.');
+
+            return $this->redirectToRoute('connection_index', [], Response::HTTP_SEE_OTHER);
+        }
+
+        foreach ($connections as $connection) {
+            $bus->dispatch(new ProcessEdiConnection($connection->getId(), force: true));
+        }
+        $names = array_map(fn (EdiConnection $c) => $c->getName(), $connections);
+        $this->addFlash('info', 1 === \count($names)
+            ? sprintf('"%s" wurde in die Warteschlange gestellt. Das Ergebnis erscheint gleich im Protokoll.', $names[0])
+            : sprintf("%d Verbindungen wurden in die Warteschlange gestellt. Die Ergebnisse erscheinen gleich im Protokoll.\n%s", \count($names), implode(', ', $names)));
+
+        return $this->redirectToRoute('connection_index', [], Response::HTTP_SEE_OTHER);
+    }
+
     #[Route('/connections/{id}/run', name: 'connection_run', methods: ['POST'], requirements: ['id' => '\d+'])]
-    #[IsGranted('ROLE_ADMIN')]
     public function run(Request $request, EdiConnection $connection, MessageBusInterface $bus): Response
     {
         if ($this->isCsrfTokenValid('run'.$connection->getId(), (string) $request->request->get('_token'))) {

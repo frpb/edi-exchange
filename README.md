@@ -111,7 +111,10 @@ ihn löschen. Das eigene Konto lässt sich dort weder löschen noch herabstufen.
 | Berechtigung      | Darf                                                                                              |
 |-------------------|---------------------------------------------------------------------------------------------------|
 | **Administrator** | alles: Verbindungen anlegen/kopieren/bearbeiten/löschen, testen, ausführen, Protokoll löschen, Benutzerverwaltung |
-| **Benutzer**      | Verbindungen, Details und Protokoll ansehen, Verbindungen in der Liste per Schalter ein-/ausschalten, eigenes Passwort und MFA |
+| **Benutzer**      | Verbindungen, Details und Protokoll ansehen, Verbindungen in der Liste per Schalter ein-/ausschalten, Verbindungen sofort ausführen (einzeln oder mehrere per Auswahl), eigenes Passwort und MFA |
+
+Sofort ausführen: in der Liste über den Play-Button einer Zeile oder mehrere Verbindungen anhaken und
+„Ausgewählte ausführen“. Das läuft unabhängig vom Intervall, auch bei ausgeschalteten Verbindungen.
 
 Protokoll löschen: Seite *Protokoll* → „Protokoll löschen“. Ist ein Filter gesetzt (Verbindung, Status, Richtung,
 Suche), werden nur die passenden Einträge gelöscht. Unabhängig davon löscht der Scheduler alte Einträge

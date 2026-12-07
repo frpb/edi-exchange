@@ -146,6 +146,45 @@ class EdiConnectionControllerTest extends WebTestCase
         self::assertSame('SHA256:new', $c->getHostKeyFingerprint());
     }
 
+    public function testRunSelectedFromOverview(): void
+    {
+        $ids = [];
+        foreach (['A', 'B', 'C'] as $name) {
+            $c = (new EdiConnection())->setName($name)->setHost('h')->setUsername('u')->setRootDirectory(strtolower($name));
+            $this->em->persist($c);
+            $this->em->flush();
+            $ids[$name] = $c->getId();
+        }
+        $this->client->disableReboot();
+        // Der In-Memory-Transport wird bei jedem Request zurückgesetzt -> jeweils direkt danach prüfen
+        $transport = static::getContainer()->get('messenger.transport.async');
+        $sentIds = fn () => array_map(fn ($e) => $e->getMessage()->connectionId, $transport->getSent());
+
+        $crawler = $this->client->request('GET', '/');
+        self::assertCount(3, $crawler->filter('input.run-select'));
+        $token = $crawler->filter('#run-form input[name=_token]')->attr('value');
+
+        // Ungültiges Token / nichts ausgewählt -> nichts passiert
+        $this->client->request('POST', '/connections/run', ['_token' => 'falsch', 'ids' => [$ids['A']]]);
+        $this->client->request('POST', '/connections/run', ['_token' => $token]);
+        self::assertResponseRedirects('/');
+        self::assertSame([], $sentIds());
+
+        // Mehrfachauswahl
+        $this->client->request('POST', '/connections/run', ['_token' => $token, 'ids' => [$ids['A'], $ids['C'], 999999]]);
+        self::assertResponseRedirects('/');
+        self::assertSame([$ids['A'], $ids['C']], $sentIds());
+        foreach ($transport->getSent() as $envelope) {
+            self::assertTrue($envelope->getMessage()->force);
+        }
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.alert-info', '2 Verbindungen');
+
+        // Play-Button einer Zeile: nur diese, auch wenn andere angehakt sind
+        $this->client->request('POST', '/connections/run', ['_token' => $token, 'only' => $ids['B'], 'ids' => [$ids['A']]]);
+        self::assertSame([$ids['B']], $sentIds());
+    }
+
     public function testCopyConnection(): void
     {
         $enc = static::getContainer()->get(SecretEncryptor::class);

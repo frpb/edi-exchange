@@ -81,7 +81,7 @@
     // (per Delegation, damit es auch nach Live-Aktualisierungen funktioniert)
     document.addEventListener('click', function (e) {
         var row = e.target.closest('tr[data-href]');
-        if (row && !e.target.closest('a, button, form, input, select')) { window.location = row.dataset.href; }
+        if (row && !e.target.closest('a, button, form, input, select, label')) { window.location = row.dataset.href; }
     });
     document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) { new bootstrap.Tooltip(el); });
 </script>
