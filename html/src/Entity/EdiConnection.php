@@ -30,6 +30,10 @@ class EdiConnection
     #[ORM\Column]
     private bool $active = true;
 
+    /** Debug-Protokoll: auch Läufe ohne Dateiübertragung im Protokoll eintragen */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $debugLog = false;
+
     #[ORM\Column(length: 255)]
     #[Assert\NotBlank]
     #[Assert\Length(max: 255)]
@@ -148,6 +152,8 @@ class EdiConnection
 
     public function isActive(): bool { return $this->active; }
     public function setActive(bool $active): static { $this->active = $active; return $this; }
+    public function isDebugLog(): bool { return $this->debugLog; }
+    public function setDebugLog(bool $debugLog): static { $this->debugLog = $debugLog; return $this; }
 
     public function getHost(): string { return $this->host; }
     public function setHost(?string $host): static { $this->host = trim((string) $host); return $this; }

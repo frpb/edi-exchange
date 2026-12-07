@@ -37,6 +37,7 @@
             <option value="success" {{ filter.status and filter.status.value == 'success' ? 'selected' }}>OK</option>
             <option value="error" {{ filter.status and filter.status.value == 'error' ? 'selected' }}>Fehler</option>
             <option value="skipped" {{ filter.status and filter.status.value == 'skipped' ? 'selected' }}>Übersprungen</option>
+            <option value="run" {{ filter.status and filter.status.value == 'run' ? 'selected' }}>Verbunden (ohne Datei)</option>
         </select>
         <select name="direction" class="form-select">
             <option value="">Alle Richtungen</option>

@@ -6,6 +6,8 @@ use App\Entity\EdiConnection;
 use App\Entity\EdiDirectory;
 use App\Enum\Direction;
 use App\Enum\RemoteAfterDownload;
+use App\Enum\TransferStatus;
+use App\Entity\TransferLog;
 use App\Service\EdiTransferService;
 use App\Service\SecretEncryptor;
 use App\Tests\DatabaseTrait;
@@ -86,5 +88,18 @@ class EdiTransferServiceTest extends KernelTestCase
         self::assertSame('INVOIC', $sftp->get('/upload/in/INVOIC_1.edi'));
         self::assertNotNull($c->getHostKeyFingerprint());
         self::assertSame('success', $c->getLastStatus());
+
+        // Lauf ohne Dateien wird nur mit Debug-Protokoll eingetragen
+        $result = static::getContainer()->get(EdiTransferService::class)->process($c);
+        self::assertSame(0, $result->downloaded + $result->uploaded);
+        self::assertCount(0, $em->getRepository(TransferLog::class)->findBy(['status' => TransferStatus::Run]));
+
+        $c->setDebugLog(true);
+        $result = static::getContainer()->get(EdiTransferService::class)->process($c);
+        self::assertTrue($result->isSuccess(), $result->summary());
+        self::assertSame(0, $result->downloaded + $result->uploaded);
+        $runs = $em->getRepository(TransferLog::class)->findBy(['status' => TransferStatus::Run]);
+        self::assertCount(1, $runs);
+        self::assertStringContainsString('keine Dateien', $runs[0]->getMessage());
     }
 }

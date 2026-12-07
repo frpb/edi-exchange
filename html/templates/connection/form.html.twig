@@ -27,6 +27,7 @@
             <div class="card-body">
                 {{ form_row(form.name, {attr: {placeholder: 'z. B. Spedition Müller'}}) }}
                 {{ form_row(form.active, {label_attr: {class: 'checkbox-switch'}}) }}
+                {{ form_row(form.debugLog, {label_attr: {class: 'checkbox-switch'}}) }}
                 <div class="row">
                     <div class="col-sm-6">{{ form_row(form.intervalMinutes, {help: 'Wie oft abgerufen wird.'}) }}</div>
                     <div class="col-sm-6">{{ form_row(form.timeoutSeconds, {help: 'Abbruch bei keiner Antwort.'}) }}</div>

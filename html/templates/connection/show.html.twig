@@ -46,6 +46,7 @@
                     <dt>Lokales Root</dt><dd><code>{{ root }}</code></dd>
                     <dt>Intervall</dt><dd>alle {{ connection.intervalMinutes }} Min.{% if not connection.active %} <span class="text-muted">(pausiert)</span>{% endif %}</dd>
                     <dt>Timeout</dt><dd>{{ connection.timeoutSeconds }} s</dd>
+                    {% if connection.debugLog %}<dt>Debug-Protokoll</dt><dd><span class="status status-new">an</span> <span class="small text-muted">auch Läufe ohne Dateien werden protokolliert</span></dd>{% endif %}
                     <dt>Host-Key</dt>
                     <dd>
                         {% if connection.hostKeyFingerprint %}

@@ -63,6 +63,15 @@ class EdiTransferService
                     $this->log($connection, TransferStatus::Error, $directory->getDirection(), null, null, $msg);
                 }
             }
+
+            // Debug-Protokoll (pro Verbindung einschaltbar): auch Läufe ohne Dateiübertragung eintragen
+            if ($connection->isDebugLog() && $result->isSuccess() && 0 === $result->downloaded + $result->uploaded) {
+                $message = 'Verbindung erfolgreich, keine Dateien zu übertragen';
+                if ($result->skipped > 0) {
+                    $message .= sprintf(' (%d übersprungen)', $result->skipped);
+                }
+                $this->log($connection, TransferStatus::Run, null, null, null, $message);
+            }
         } catch (\Throwable $e) {
             $result->errors[] = $e->getMessage();
             $this->log($connection, TransferStatus::Error, null, null, null, $e->getMessage());

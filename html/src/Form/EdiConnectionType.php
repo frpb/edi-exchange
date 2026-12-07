@@ -25,6 +25,11 @@ class EdiConnectionType extends AbstractType
         $builder
             ->add('name', TextType::class, ['label' => 'Name'])
             ->add('active', CheckboxType::class, ['label' => 'Aktiv (wird automatisch abgerufen)', 'required' => false])
+            ->add('debugLog', CheckboxType::class, [
+                'label' => 'Debug-Protokoll',
+                'required' => false,
+                'help' => 'Auch Läufe ohne Dateiübertragung im Protokoll eintragen („Verbunden“). Erzeugt viele Einträge – nur zur Fehlersuche einschalten.',
+            ])
             ->add('host', TextType::class, ['label' => 'Host', 'attr' => ['placeholder' => 'sftp.partner.de']])
             ->add('port', IntegerType::class, ['label' => 'Port'])
             ->add('username', TextType::class, ['label' => 'Benutzer'])

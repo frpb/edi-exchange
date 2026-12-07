@@ -20,7 +20,7 @@
             <td>{% include 'connection/_direction.html.twig' with {direction: log.direction, short: true} %}</td>
             <td class="small fw-medium text-nowrap">{{ log.fileName ?? '–' }}</td>
             <td class="text-end small text-nowrap text-muted">{{ log.fileSize|filesize }}</td>
-            <td>{% if log.status.value == 'success' %}<span class="status status-ok">OK</span>{% elseif log.status.value == 'skipped' %}<span class="status status-new">Übersprungen</span>{% else %}<span class="status status-error">Fehler</span>{% endif %}</td>
+            <td>{% if log.status.value == 'success' %}<span class="status status-ok">OK</span>{% elseif log.status.value == 'skipped' %}<span class="status status-new">Übersprungen</span>{% elseif log.status.value == 'run' %}<span class="status status-idle">Verbunden</span>{% else %}<span class="status status-error">Fehler</span>{% endif %}</td>
             <td class="small log-msg">{{ log.message }}</td>
         </tr>
     {% else %}

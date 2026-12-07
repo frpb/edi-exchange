@@ -36,14 +36,19 @@ Gleichnamige Dateien in `save/` bzw. im Eingangsverzeichnis werden nie überschr
 - Der Worker (`messenger:consume async`) führt die Übertragung aus. Ein Lock pro Verbindung verhindert parallele Läufe derselben Verbindung,
   auch bei mehreren Workern.
 - „Jetzt ausführen“ in der Oberfläche stellt einen Lauf sofort (unabhängig vom Intervall) in die Queue.
+- Im Protokoll stehen übertragene Dateien einzeln und Verbindungsfehler als „Fehler“. Zur Fehlersuche lässt sich pro
+  Verbindung das **Debug-Protokoll** einschalten (Verbindung bearbeiten): Dann wird auch jeder Lauf ohne Dateien als
+  „Verbunden“ eingetragen (Filter „Verbunden (ohne Datei)“). Standard: aus, weil das viele Einträge erzeugt.
 
 **Sicherheit**
 - Passwörter, Private Keys und Passphrasen werden mit libsodium verschlüsselt in der Datenbank gespeichert (`EDI_ENCRYPTION_KEY`).
 - Host-Key-Prüfung: Der SHA256-Fingerprint wird beim ersten Verbinden übernommen (oder vorab eingetragen) und danach bei jedem Verbindungsaufbau geprüft.
 - Übersicht, Verbindungsdetails und Protokoll aktualisieren sich alle 10 Sekunden im Hintergrund
   (pausiert bei inaktivem Tab, abschaltbar über den Schalter „Live“ unten rechts).
-- Die Oberfläche ist per Login geschützt (alle Seiten außer `/login` erfordern Anmeldung). Benutzer liegen in der Datenbank, jeder kann sein Passwort selbst ändern.
+- Die Oberfläche ist per Login geschützt (alle Seiten außer `/login` erfordern Anmeldung). Benutzer liegen in der Datenbank, jeder kann sein Passwort selbst ändern. Benutzerverwaltung unter *Benutzer*, Rollen Administrator und Benutzer (nur ansehen + ein-/ausschalten).
 - Schutz gegen Passwort-Raten (max. 5 Fehlversuche/Minute), CSRF-Schutz für Login, Logout und alle Formulare.
+- Optionale Zwei-Faktor-Anmeldung (MFA) pro Benutzer mit Authenticator-App (TOTP) und Backup-Codes, siehe unten.
+  Das TOTP-Geheimnis liegt verschlüsselt (`EDI_ENCRYPTION_KEY`), Backup-Codes nur als Hash in der Datenbank.
 - Session-Cookie `HttpOnly`, `SameSite=Lax`, bei HTTPS automatisch `Secure`; Session läuft nach 8 h Inaktivität ab.
 - Apache sendet Sicherheits-Header (X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, HSTS bei HTTPS),
   versteckt seine Version und liefert keine versteckten Dateien (`.env`, `.git`, …) aus.
@@ -73,10 +78,16 @@ ist der Standard und muss nicht geändert werden.
 | Service     | Aufgabe                                                              |
 |-------------|----------------------------------------------------------------------|
 | `init`      | erzeugt beim ersten Start alle Zugangsdaten und beendet sich         |
-| `web`       | Website (Apache/PHP 8.4) auf Port 8470, führt die DB-Migrationen aus |
+| `init-db`   | führt nach dem Start der Datenbank die Migrationen aus, legt den ersten Admin an und beendet sich |
+| `web`       | Website (Apache/PHP 8.4) auf Port 8470                               |
 | `worker`    | Messenger-Worker für die SFTP-Übertragungen                          |
 | `scheduler` | Symfony Scheduler, prüft jede Minute, welche Verbindungen fällig sind |
 | `database`  | MySQL 8.4 (nicht von außen erreichbar)                               |
+
+Startreihenfolge: `init` → `database` (healthy) → `init-db` → `web`, `worker`, `scheduler`.
+`init-db` läuft bei jedem `docker compose up` bzw. Redeploy in Portainer erneut und spielt neue Migrationen ein.
+Schlägt eine Migration fehl, starten `web`, `worker` und `scheduler` nicht. Die Ursache steht im Log von `init-db`
+(Portainer: *Containers → edi-init-db → Logs*, Konsole: `docker compose logs init-db`).
 
 ### Erster Login
 
@@ -90,11 +101,50 @@ Das Admin-Passwort steht im Log von `init`:
 Benutzer ist `admin`. Das Passwort kannst du danach jederzeit in der Oberfläche ändern
 (Schlüssel-Symbol unten links neben dem Benutzernamen, Seite *Passwort ändern*).
 
-Die Benutzer liegen in der Datenbank (Tabelle `app_user`). Passwort vergessen oder weiteren Benutzer anlegen:
+Weitere Benutzer legst du als Administrator in der Oberfläche unter **Benutzer** (Navigation links) an. Dort kannst du
+auch die Berechtigung und das Passwort eines anderen Benutzers ändern, seine Zwei-Faktor-Anmeldung zurücksetzen oder
+ihn löschen. Das eigene Konto lässt sich dort weder löschen noch herabstufen.
+
+| Berechtigung      | Darf                                                                                              |
+|-------------------|---------------------------------------------------------------------------------------------------|
+| **Administrator** | alles: Verbindungen anlegen/bearbeiten/löschen, testen, ausführen, Protokoll löschen, Benutzerverwaltung |
+| **Benutzer**      | Verbindungen, Details und Protokoll ansehen, Verbindungen in der Liste per Schalter ein-/ausschalten, eigenes Passwort und MFA |
+
+Protokoll löschen: Seite *Protokoll* → „Protokoll löschen“. Ist ein Filter gesetzt (Verbindung, Status, Richtung,
+Suche), werden nur die passenden Einträge gelöscht. Unabhängig davon löscht der Scheduler alte Einträge
+automatisch nach `EDI_LOG_RETENTION_DAYS` Tagen.
+
+Die Benutzer liegen in der Datenbank (Tabelle `app_user`). Ohne Oberfläche (z. B. wenn niemand mehr hineinkommt):
 
 ```bash
 docker exec -it edi-web php bin/console app:user:password admin            # Passwort neu setzen
-docker exec -it edi-web php bin/console app:user:password max --create     # neuen Benutzer anlegen
+docker exec -it edi-web php bin/console app:user:password max --create     # neuen Administrator anlegen
+```
+
+### Zwei-Faktor-Anmeldung (MFA)
+
+Jeder Benutzer kann für sein Konto selbst eine Zwei-Faktor-Anmeldung einrichten:
+Schild-Symbol unten links neben dem Benutzernamen → Seite *Zwei-Faktor-Anmeldung*.
+
+1. QR-Code mit einer Authenticator-App scannen (Microsoft/Google Authenticator, Aegis, 2FAS, Passwort-Manager mit TOTP …).
+2. Den 6-stelligen Code aus der App eingeben → MFA ist aktiv.
+3. Es werden 10 **Backup-Codes** angezeigt (nur einmal!). Jeder ersetzt einmalig den App-Code, z. B. wenn das Handy weg ist.
+
+Danach wird bei jeder Anmeldung nach dem Passwort der Code aus der App abgefragt. Auf derselben Seite lassen sich
+neue Backup-Codes erzeugen oder MFA wieder ausschalten (jeweils mit Passwort-Bestätigung). Neues Handy:
+MFA ausschalten und direkt neu einrichten.
+
+- Fehlversuche bei der Code-Eingabe zählen in dieselbe Sperre wie falsche Passwörter (5/Minute).
+- Ein Code kann nicht zweimal benutzt werden.
+- Die Uhrzeit von Server und Handy muss stimmen (Toleranz ±15 Sekunden zusätzlich zum 30-Sekunden-Fenster).
+- Wird `EDI_ENCRYPTION_KEY` geändert, lassen sich die MFA-Geheimnisse nicht mehr lesen und die Anmeldung
+  schlägt für diese Benutzer fehl → MFA zurücksetzen (siehe unten) und neu einrichten.
+
+Handy verloren und keine Backup-Codes mehr? MFA eines Benutzers auf dem Server zurücksetzen:
+
+```bash
+docker exec -it edi-web php bin/console app:user:mfa-reset --list     # wer hat MFA eingerichtet?
+docker exec -it edi-web php bin/console app:user:mfa-reset admin      # MFA für "admin" ausschalten
 ```
 
 ### EDI-Laufwerk
@@ -129,7 +179,8 @@ eingehend `upload/out` → `in`, ausgehend `out` → `upload/in`.
 docker compose ps                                       # Status
 docker compose logs -f worker scheduler                 # Übertragungen live
 docker compose exec web php bin/console app:edi:process # sofort alle Verbindungen ausführen
-docker compose up -d --build                            # nach Code-Änderungen neu bauen
+docker compose up -d --build                            # nach Code-Änderungen neu bauen (inkl. Migrationen)
+docker compose run --rm init-db                         # Migrationen von Hand erneut ausführen
 ```
 
 ### Bestehende Daten übernehmen
@@ -179,7 +230,7 @@ EDI_TEST_SFTP=127.0.0.1:2222:edi:edi php bin/phpunit
 | Variable                 | Bedeutung                                                          |
 |--------------------------|--------------------------------------------------------------------|
 | `EDI_DATA_DIR`           | Basisverzeichnis für alle Root-Verzeichnisse                       |
-| `EDI_ENCRYPTION_KEY`     | Schlüssel für die Verschlüsselung der Zugangsdaten (nicht ändern, sobald Daten gespeichert sind) |
+| `EDI_ENCRYPTION_KEY`     | Schlüssel für die Verschlüsselung der Zugangsdaten und MFA-Geheimnisse (nicht ändern, sobald Daten gespeichert sind) |
 | `EDI_MIN_FILE_AGE`       | Mindestalter ausgehender Dateien in Sekunden (Standard 5)          |
 | `EDI_LOG_RETENTION_DAYS` | Übertragungsprotokoll nach X Tagen löschen (Standard 90, 0 = nie)  |
 | `ADMIN_USER`, `ADMIN_PASSWORD_HASH` | Name und Passwort-Hash des ersten Admins (nur solange noch kein Benutzer existiert) |
