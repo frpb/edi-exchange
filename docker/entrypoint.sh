@@ -1,5 +1,5 @@
 #!/bin/sh
-# Entrypoint für alle App-Container (init, web, worker, scheduler).
+# Entrypoint für alle App-Container (init, init-db, web, worker, scheduler).
 # Zugangsdaten werden beim allerersten Start automatisch erzeugt und im Volume /secrets abgelegt,
 # damit der Stack ohne jede Konfiguration startet.
 set -e
@@ -106,22 +106,39 @@ wait_for_db() {
     until php bin/console dbal:run-sql -q "SELECT 1" >/dev/null 2>&1; do sleep 2; done
 }
 
+# ---------------------------------------------------------------------------------------------
+# "init-db": läuft einmalig nach dem Start der Datenbank, vor web/worker/scheduler
+# ---------------------------------------------------------------------------------------------
+init_db() {
+    wait_for_db
+    echo "Führe Datenbank-Migrationen aus ..."
+    php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+    php bin/console messenger:setup-transports --no-interaction
+    # Ersten Admin anlegen, solange die Benutzertabelle leer ist
+    php bin/console app:user:ensure-admin --no-interaction
+    echo "Datenbank ist aktuell."
+    exit 0
+}
+
 case "$1" in
+    init-db)
+        init_db
+        ;;
     apache2-foreground)
         check_edi_dir
         wait_for_db
-        php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
-        php bin/console messenger:setup-transports --no-interaction
-        # Ersten Admin anlegen, solange die Benutzertabelle leer ist
-        php bin/console app:user:ensure-admin --no-interaction
         chown -R www-data:www-data var
         chown www-data:www-data "$EDI_DIR" || true
         ;;
     php)
-        # Worker / Scheduler: warten, bis der Web-Container die Migrationen ausgeführt hat
+        # Worker / Scheduler: Migrationen hat init-db bereits ausgeführt (depends_on in docker-compose.yml).
+        # Die Prüfung bleibt als Absicherung, z. B. bei einem einzelnen "docker compose restart worker".
         check_edi_dir
         wait_for_db
-        until php bin/console doctrine:migrations:up-to-date -q >/dev/null 2>&1; do sleep 2; done
+        until php bin/console doctrine:migrations:up-to-date -q >/dev/null 2>&1; do
+            echo "Warte auf Datenbank-Migrationen (Container init-db) ..."
+            sleep 5
+        done
         ;;
 esac
 
