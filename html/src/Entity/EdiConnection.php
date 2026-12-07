@@ -109,7 +109,9 @@ class EdiConnection
 
     /** @var Collection<int, EdiDirectory> */
     #[ORM\OneToMany(targetEntity: EdiDirectory::class, mappedBy: 'connection', cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['direction' => \SortDirection::Ascending, 'id' => \SortDirection::Ascending])]
+    // Reihenfolge der Übertragungen: niedrigere Priorität zuerst, bei Gleichstand in Anlage-Reihenfolge.
+    // Strings statt \SortDirection (das Enum gibt es erst ab PHP 8.6, das Image nutzt PHP 8.4).
+    #[ORM\OrderBy(['priority' => 'ASC', 'id' => 'ASC'])]
     #[Assert\Valid]
     private Collection $directories;
 

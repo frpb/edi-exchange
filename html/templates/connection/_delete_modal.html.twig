@@ -1,0 +1,28 @@
+{#
+    Bestätigungsdialog zum Löschen einer Verbindung.
+    Eigenständiges POST-Formular mit CSRF-Token – liegt bewusst außerhalb des Bearbeiten-Formulars
+    (verschachtelte <form>-Elemente sind in HTML ungültig).
+    Öffnen per: <button type="button" data-bs-toggle="modal" data-bs-target="#delete-connection-modal">
+#}
+<div class="modal fade" id="delete-connection-modal" tabindex="-1" aria-labelledby="delete-connection-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" method="post" action="{{ path('connection_delete', {id: connection.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('delete' ~ connection.id) }}">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="delete-connection-title"><i class="bi bi-exclamation-triangle text-danger"></i> Verbindung löschen</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+            </div>
+            <div class="modal-body">
+                <p>Soll die Verbindung <strong>{{ connection.name }}</strong> wirklich gelöscht werden?</p>
+                <ul class="small text-muted mb-0">
+                    <li>Konfiguration, Verzeichnisse und Protokoll werden entfernt.</li>
+                    <li>Die lokalen Dateien unter <code>{{ connection.rootDirectory }}/</code> bleiben erhalten.</li>
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-white" data-bs-dismiss="modal">Abbrechen</button>
+                <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Endgültig löschen</button>
+            </div>
+        </form>
+    </div>
+</div>

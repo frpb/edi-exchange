@@ -57,6 +57,19 @@ class EdiDirectory
     #[ORM\Column]
     private bool $uploadWithTempName = true;
 
+    /**
+     * Vorhandene Dateien im Zielverzeichnis überschreiben (eingehend: lokal, ausgehend: auf dem Server).
+     * Aus: Datei wird übersprungen und bleibt an der Quelle liegen; beim nächsten Lauf erneuter Versuch.
+     */
+    #[ORM\Column(options: ['default' => true])]
+    private bool $overwriteExisting = true;
+
+    /** Reihenfolge der Übertragung innerhalb der Verbindung: kleinere Zahl = früher (1 vor 10). */
+    #[ORM\Column(options: ['default' => 10])]
+    #[Assert\NotNull]
+    #[Assert\Range(min: 0, max: 9999)]
+    private int $priority = 10;
+
     public function getId(): ?int { return $this->id; }
 
     public function getConnection(): ?EdiConnection { return $this->connection; }
@@ -97,4 +110,10 @@ class EdiDirectory
 
     public function isUploadWithTempName(): bool { return $this->uploadWithTempName; }
     public function setUploadWithTempName(bool $v): static { $this->uploadWithTempName = $v; return $this; }
+
+    public function isOverwriteExisting(): bool { return $this->overwriteExisting; }
+    public function setOverwriteExisting(bool $v): static { $this->overwriteExisting = $v; return $this; }
+
+    public function getPriority(): int { return $this->priority; }
+    public function setPriority(?int $v): static { $this->priority = $v ?? 10; return $this; }
 }

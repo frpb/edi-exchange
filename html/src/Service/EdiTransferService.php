@@ -144,11 +144,16 @@ class EdiTransferService
             $tmpFile = $localDir.'/.'.LocalStorage::sanitizeFileName($name).'.'.bin2hex(random_bytes(4)).'.part';
 
             try {
-                // Übertragung immer unter dem Originalnamen. Liegt die Datei lokal noch (nicht weiterverarbeitet),
-                // wird nichts überschrieben: Sie bleibt auf dem Server und wird beim nächsten Lauf erneut versucht.
+                // Übertragung immer unter dem Originalnamen. Liegt die Datei lokal schon:
+                //  - "Dateien überschreiben" an: wird ersetzt
+                //  - aus: wird übersprungen, bleibt auf dem Server und wird beim nächsten Lauf erneut versucht
                 $target = $localDir.'/'.LocalStorage::sanitizeFileName($name);
-                if (file_exists($target)) {
-                    throw new \RuntimeException(sprintf('Datei existiert bereits lokal (%s) – wird nicht überschrieben, bleibt auf dem Server', $this->relative($target)));
+                $overwritten = file_exists($target);
+                if ($overwritten && !$directory->isOverwriteExisting()) {
+                    $this->log($connection, TransferStatus::Skipped, Direction::Inbound, $name, null,
+                        sprintf('%s übersprungen: Datei existiert bereits lokal (%s), Überschreiben ist deaktiviert – bleibt auf dem Server', $remoteFile, $this->relative($target)));
+                    ++$result->skipped;
+                    continue;
                 }
 
                 if (!$sftp->get($remoteFile, $tmpFile)) {
@@ -160,9 +165,9 @@ class EdiTransferService
                     throw new \RuntimeException(sprintf('Dateigröße stimmt nicht (%d statt %d Bytes)', filesize($tmpFile), $expectedSize));
                 }
 
-                // Datei unter Originalnamen bereitstellen (rename ohne Überschreiben wirft, falls sie
+                // Datei unter Originalnamen bereitstellen (ohne Überschreiben-Option wirft rename, falls sie
                 // inzwischen doch existiert), danach Archivkopie mit Zeitstempel in save
-                $this->fs->rename($tmpFile, $target);
+                $this->fs->rename($tmpFile, $target, $directory->isOverwriteExisting());
                 $savedCopy = $this->storage->copyToSave($directory, $target, $name);
 
                 // Erst nach erfolgreicher lokaler Ablage auf dem Server aufräumen
@@ -170,7 +175,7 @@ class EdiTransferService
 
                 ++$result->downloaded;
                 $this->log($connection, TransferStatus::Success, Direction::Inbound, $name, (int) filesize($target),
-                    sprintf('%s → %s (Kopie: %s)', $remoteFile, $this->relative($target), $this->relative($savedCopy)));
+                    sprintf('%s → %s%s (Kopie: %s)', $remoteFile, $this->relative($target), $overwritten ? ' (überschrieben)' : '', $this->relative($savedCopy)));
             } catch (\Throwable $e) {
                 $this->fs->remove($tmpFile);
                 $msg = sprintf('%s: %s', $remoteFile, $e->getMessage());
@@ -197,8 +202,12 @@ class EdiTransferService
             $size = (int) filesize($localFile);
 
             try {
-                if ($sftp->file_exists($remoteFile)) {
-                    throw new \RuntimeException('Datei existiert bereits auf dem Server – wird nicht überschrieben');
+                $overwritten = $sftp->file_exists($remoteFile);
+                if ($overwritten && !$directory->isOverwriteExisting()) {
+                    $this->log($connection, TransferStatus::Skipped, Direction::Outbound, $name, $size,
+                        sprintf('%s übersprungen: %s existiert bereits auf dem Server, Überschreiben ist deaktiviert – bleibt lokal liegen', $name, $remoteFile));
+                    ++$result->skipped;
+                    continue;
                 }
                 if (!$sftp->put($remoteTmp, $localFile, SFTP::SOURCE_LOCAL_FILE)) {
                     throw new \RuntimeException('Upload fehlgeschlagen');
@@ -209,6 +218,14 @@ class EdiTransferService
                     $sftp->delete($remoteTmp);
                     throw new \RuntimeException(sprintf('Dateigröße auf dem Server stimmt nicht (%d statt %d Bytes)', $remoteSize, $size));
                 }
+                if ($remoteTmp !== $remoteFile) {
+                    // SFTP-rename überschreibt je nach Server nicht: vorhandene Datei erst nach erfolgreichem
+                    // Upload der .part-Datei entfernen, damit das Ziel möglichst kurz fehlt
+                    $sftp->clearStatCache();
+                    if ($sftp->file_exists($remoteFile) && !$sftp->delete($remoteFile, false)) {
+                        throw new \RuntimeException(sprintf('Vorhandene Datei %s konnte nicht ersetzt werden (Löschen fehlgeschlagen)', $remoteFile));
+                    }
+                }
                 if ($remoteTmp !== $remoteFile && !$sftp->rename($remoteTmp, $remoteFile)) {
                     throw new \RuntimeException(sprintf('Umbenennen von %s nach %s fehlgeschlagen', $remoteTmp, $remoteFile));
                 }
@@ -217,7 +234,7 @@ class EdiTransferService
 
                 ++$result->uploaded;
                 $this->log($connection, TransferStatus::Success, Direction::Outbound, $name, $size,
-                    sprintf('%s → %s (gesichert: %s)', $this->relative($localFile), $remoteFile, $this->relative($saved)));
+                    sprintf('%s → %s%s (gesichert: %s)', $this->relative($localFile), $remoteFile, $overwritten ? ' (überschrieben)' : '', $this->relative($saved)));
             } catch (\Throwable $e) {
                 $msg = sprintf('%s: %s', $name, $e->getMessage());
                 $result->errors[] = $msg;

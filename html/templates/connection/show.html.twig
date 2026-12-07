@@ -89,7 +89,7 @@
                     <div class="list-group-item px-3 py-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             {% include 'connection/_direction.html.twig' with {direction: d.direction} %}
-                            <span class="small text-muted">Muster <code>{{ d.filePattern }}</code></span>
+                            <span class="small text-muted">Priorität <strong>{{ d.priority }}</strong> · Muster <code>{{ d.filePattern }}</code></span>
                         </div>
                         {% include 'connection/_flow.html.twig' %}
                         <div class="small text-muted mt-2">
@@ -99,6 +99,7 @@
                             {% else %}
                                 <i class="bi bi-archive"></i> danach lokal nach <code>{{ d.localPath }}/save/</code>{% if d.uploadWithTempName %} · Upload als <code>.part</code>{% endif %}
                             {% endif %}
+                            · {% if d.overwriteExisting %}vorhandene Dateien werden überschrieben{% else %}vorhandene Dateien werden <strong>nicht</strong> überschrieben{% endif %}
                         </div>
                     </div>
                 {% else %}
@@ -128,12 +129,10 @@
             <div class="fw-semibold">Verbindung löschen</div>
             <div class="small text-muted">Konfiguration und Protokoll werden entfernt. Lokale Dateien bleiben erhalten.</div>
         </div>
-        <form method="post" action="{{ path('connection_delete', {id: connection.id}) }}" onsubmit="return confirm('Verbindung „{{ connection.name|e('js') }}“ wirklich löschen?');">
-            <input type="hidden" name="_token" value="{{ csrf_token('delete' ~ connection.id) }}">
-            <button class="btn btn-outline-danger"><i class="bi bi-trash"></i> Löschen</button>
-        </form>
+        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete-connection-modal"><i class="bi bi-trash"></i> Löschen</button>
     </div>
 </div>
+{% include 'connection/_delete_modal.html.twig' %}
 {% endblock %}
 
 {% block javascripts %}

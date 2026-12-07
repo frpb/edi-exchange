@@ -86,25 +86,16 @@
     </div>
 </div>
 
-<div class="form-actions{{ connection.id ? ' mb-0' : '' }}">
+<div class="form-actions">
+    {% if connection.id %}
+        {# Öffnet nur den Dialog – das eigentliche Lösch-Formular liegt außerhalb dieses Formulars #}
+        <button type="button" class="btn btn-outline-danger me-auto" data-bs-toggle="modal" data-bs-target="#delete-connection-modal"><i class="bi bi-trash"></i> Löschen</button>
+    {% endif %}
     <a href="{{ connection.id ? path('connection_show', {id: connection.id}) : path('connection_index') }}" class="btn btn-white">Abbrechen</a>
-    <button class="btn btn-primary"><i class="bi bi-check-lg"></i> {{ connection.id ? 'Änderungen speichern' : 'Verbindung anlegen' }}</button>
+    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> {{ connection.id ? 'Änderungen speichern' : 'Verbindung anlegen' }}</button>
 </div>
 {{ form_end(form) }}
-{% if connection.id %}
-<div class="card border-danger-subtle mt-3">
-    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <div>
-            <div class="fw-semibold">Verbindung löschen</div>
-            <div class="small text-muted">Konfiguration und Protokoll werden entfernt. Lokale Dateien bleiben erhalten.</div>
-        </div>
-        <form method="post" action="{{ path('connection_delete', {id: connection.id}) }}" onsubmit="return confirm('Verbindung wirklich löschen? Konfiguration und Protokoll werden entfernt; lokale Dateien bleiben erhalten.');">
-            <input type="hidden" name="_token" value="{{ csrf_token('delete' ~ connection.id) }}">
-            <button class="btn btn-outline-danger"><i class="bi bi-trash"></i> Verbindung löschen</button>
-        </form>
-    </div>
-</div>
-{% endif %}
+{% if connection.id %}{% include 'connection/_delete_modal.html.twig' %}{% endif %}
 {% endblock %}
 
 {% block javascripts %}

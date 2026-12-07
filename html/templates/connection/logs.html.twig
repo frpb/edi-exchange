@@ -22,6 +22,7 @@
             <option value="">Alle Status</option>
             <option value="success" {{ filter.status and filter.status.value == 'success' ? 'selected' }}>OK</option>
             <option value="error" {{ filter.status and filter.status.value == 'error' ? 'selected' }}>Fehler</option>
+            <option value="skipped" {{ filter.status and filter.status.value == 'skipped' ? 'selected' }}>Übersprungen</option>
         </select>
         <select name="direction" class="form-select" onchange="this.form.submit()">
             <option value="">Alle Richtungen</option>

@@ -110,13 +110,18 @@ class EdiConnectionController extends AbstractController
     #[Route('/connections/{id}/delete', name: 'connection_delete', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function delete(Request $request, EdiConnection $connection): Response
     {
-        if ($this->isCsrfTokenValid('delete'.$connection->getId(), (string) $request->request->get('_token'))) {
-            $this->em->remove($connection);
-            $this->em->flush();
-            $this->addFlash('success', sprintf('Verbindung "%s" gelöscht. Die lokalen Dateien bleiben erhalten.', $connection->getName()));
+        if (!$this->isCsrfTokenValid('delete'.$connection->getId(), $request->getPayload()->getString('_token'))) {
+            $this->addFlash('danger', 'Löschen fehlgeschlagen: Das Formular ist abgelaufen. Bitte die Seite neu laden und erneut versuchen.');
+
+            return $this->redirectToRoute('connection_show', ['id' => $connection->getId()], Response::HTTP_SEE_OTHER);
         }
 
-        return $this->redirectToRoute('connection_index');
+        $name = $connection->getName();
+        $this->em->remove($connection);
+        $this->em->flush();
+        $this->addFlash('success', sprintf('Verbindung "%s" gelöscht. Die lokalen Dateien bleiben erhalten.', $name));
+
+        return $this->redirectToRoute('connection_index', [], Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/connections/{id}/run', name: 'connection_run', methods: ['POST'], requirements: ['id' => '\d+'])]

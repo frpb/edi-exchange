@@ -28,8 +28,10 @@
                 <div class="flex-grow-1">{{ form_row(dir.filePattern) }}</div>
                 <button type="button" class="btn btn-white btn-icon remove-directory text-danger" style="margin-top: 1.7rem" title="Verzeichnis entfernen"><i class="bi bi-trash"></i></button>
             </div>
-            <div class="col-lg-6 inbound-only">{{ form_row(dir.remoteAfterDownload, {label: 'Auf dem Server nach dem Download'}) }}</div>
-            <div class="col-lg-6 outbound-only pt-lg-4">{{ form_row(dir.uploadWithTempName, {label_attr: {class: 'checkbox-switch'}}) }}</div>
+            <div class="col-lg-2">{{ form_row(dir.priority) }}</div>
+            <div class="col-lg-5 inbound-only">{{ form_row(dir.remoteAfterDownload, {label: 'Auf dem Server nach dem Download'}) }}</div>
+            <div class="col-lg-5 outbound-only pt-lg-4">{{ form_row(dir.uploadWithTempName, {label_attr: {class: 'checkbox-switch'}}) }}</div>
+            <div class="col-lg-5 pt-lg-4">{{ form_row(dir.overwriteExisting, {label_attr: {class: 'checkbox-switch'}}) }}</div>
         </div>
     </div>
 </div>

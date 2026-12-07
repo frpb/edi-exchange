@@ -8,6 +8,7 @@ use App\Enum\RemoteAfterDownload;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
+use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -46,6 +47,17 @@ class EdiDirectoryType extends AbstractType
             ->add('uploadWithTempName', CheckboxType::class, [
                 'label' => 'Als .part hochladen und danach umbenennen (nur ausgehend)',
                 'required' => false,
+            ])
+            ->add('priority', IntegerType::class, [
+                'label' => 'Priorität',
+                'empty_data' => '10',
+                'attr' => ['min' => 0, 'max' => 9999],
+                'help' => 'Kleinere Zahl wird zuerst übertragen.',
+            ])
+            ->add('overwriteExisting', CheckboxType::class, [
+                'label' => 'Dateien überschreiben',
+                'required' => false,
+                'help' => 'Liegt eine gleichnamige Datei bereits im Zielverzeichnis, wird sie ersetzt. Aus: Die Datei wird übersprungen und bleibt an der Quelle liegen.',
             ]);
     }
 
