@@ -5,7 +5,23 @@
 set -e
 
 SECRETS_DIR=/secrets
-EDI_DIR="${EDI_DATA_DIR:-/data/edi}"
+# Das EDI-Laufwerk wird als Ganzes eingebunden und enthält zwei Bereiche:
+#   prod/    Produktivdaten (Root-Verzeichnisse der Verbindungen)
+#   archiv/  monatliche tar.gz-Archive der save-Ordner
+# Die Ordnernamen lassen sich mit EDI_PROD_FOLDER / EDI_ARCHIVE_FOLDER ändern (docker-compose.yml).
+EDI_MOUNT="${EDI_MOUNT_DIR:-/data/edi}"
+PROD_FOLDER="${EDI_PROD_FOLDER:-prod}"
+ARCHIVE_FOLDER="${EDI_ARCHIVE_FOLDER:-archiv}"
+EDI_DIR="${EDI_DATA_DIR:-$EDI_MOUNT/$PROD_FOLDER}"
+ARCHIVE_DIR="${EDI_ARCHIVE_DIR:-$EDI_MOUNT/$ARCHIVE_FOLDER}"
+
+check_folder_name() {
+    case "$2" in
+        ""|.|..|*/*|.*)
+            echo "FEHLER: $1=\"$2\" ist kein gültiger Ordnername (nur ein Name, ohne / und nicht mit . beginnend)." >&2
+            exit 1 ;;
+    esac
+}
 
 rand() { php -r 'echo bin2hex(random_bytes('"${1:-24}"'));'; }
 
@@ -90,15 +106,67 @@ export DATABASE_URL="${DB_BASE}?serverVersion=8.4.0&charset=utf8mb4"
 export LOCK_DSN="${DB_BASE}?serverVersion=8.4.0"
 
 check_edi_dir() {
-    if [ ! -d "$EDI_DIR" ]; then
-        echo "FEHLER: EDI-Datenverzeichnis $EDI_DIR fehlt (Laufwerk nicht eingebunden?)." >&2
+    if [ ! -d "$EDI_MOUNT" ]; then
+        echo "FEHLER: EDI-Laufwerk $EDI_MOUNT fehlt (nicht eingebunden?)." >&2
         exit 1
     fi
     # Optionaler Schutz: Ist EDI_DATA_MARKER gesetzt, muss diese Datei im Laufwerk liegen.
-    if [ -n "$EDI_DATA_MARKER" ] && [ ! -f "$EDI_DIR/$EDI_DATA_MARKER" ]; then
-        echo "FEHLER: Markierungsdatei $EDI_DIR/$EDI_DATA_MARKER fehlt – ist das EDI-Laufwerk eingebunden?" >&2
+    if [ -n "$EDI_DATA_MARKER" ] && [ ! -f "$EDI_MOUNT/$EDI_DATA_MARKER" ]; then
+        echo "FEHLER: Markierungsdatei $EDI_MOUNT/$EDI_DATA_MARKER fehlt – ist das EDI-Laufwerk eingebunden?" >&2
         exit 1
     fi
+    if [ ! -d "$EDI_DIR" ]; then
+        echo "FEHLER: Produktivverzeichnis $EDI_DIR fehlt – ist der Container init-db gelaufen?" >&2
+        exit 1
+    fi
+}
+
+# Ordner, die im EDI-Laufwerk neben prod/ und archiv/ liegen (alte Struktur ohne prod/?)
+stray_entries() {
+    for entry in "$EDI_MOUNT"/*; do
+        [ -e "$entry" ] || continue
+        name="$(basename "$entry")"
+        [ "$name" = "$PROD_FOLDER" ] || [ "$name" = "$ARCHIVE_FOLDER" ] || [ "$name" = "lost+found" ] && continue
+        [ -n "$EDI_DATA_MARKER" ] && [ "$name" = "$EDI_DATA_MARKER" ] && continue
+        echo "$name"
+    done
+}
+
+# Läuft in init-db (als root): Struktur prod/ + archiv/ anlegen. Liegen noch Verbindungsordner aus der
+# alten Struktur direkt im Laufwerk, wird bewusst NICHT automatisch verschoben (andere Systeme, z. B. das ERP,
+# greifen evtl. auf diese Pfade zu), sondern mit einer Anleitung abgebrochen.
+prepare_edi_dirs() {
+    check_folder_name EDI_PROD_FOLDER "$PROD_FOLDER"
+    check_folder_name EDI_ARCHIVE_FOLDER "$ARCHIVE_FOLDER"
+    if [ "$PROD_FOLDER" = "$ARCHIVE_FOLDER" ]; then
+        echo "FEHLER: EDI_PROD_FOLDER und EDI_ARCHIVE_FOLDER dürfen nicht gleich sein ($PROD_FOLDER)." >&2
+        exit 1
+    fi
+    if [ ! -d "$EDI_MOUNT" ]; then
+        echo "FEHLER: EDI-Laufwerk $EDI_MOUNT fehlt (nicht eingebunden?)." >&2
+        exit 1
+    fi
+    if [ -n "$EDI_DATA_MARKER" ] && [ ! -f "$EDI_MOUNT/$EDI_DATA_MARKER" ]; then
+        echo "FEHLER: Markierungsdatei $EDI_MOUNT/$EDI_DATA_MARKER fehlt – ist das EDI-Laufwerk eingebunden?" >&2
+        exit 1
+    fi
+    stray="$(stray_entries)"
+    if [ -n "$stray" ] && [ -z "$(ls -A "$EDI_DIR" 2>/dev/null)" ]; then
+        echo "===============================================================================" >&2
+        echo "FEHLER: Im EDI-Laufwerk liegen Daten außerhalb von $PROD_FOLDER/ und $ARCHIVE_FOLDER/:" >&2
+        echo "$stray" | sed 's/^/    /' >&2
+        echo "" >&2
+        echo "Struktur:  <EDI-Laufwerk>/$PROD_FOLDER/<Verbindungen>  und  <EDI-Laufwerk>/$ARCHIVE_FOLDER/" >&2
+        echo "Bitte die Ordner einmalig auf dem Host nach $PROD_FOLDER/ verschieben, z. B.:" >&2
+        echo "    cd /mnt/edi && mkdir -p $PROD_FOLDER && mv $(echo $stray) $PROD_FOLDER/" >&2
+        echo "(und Pfade in anderen Systemen, z. B. dem ERP, auf .../$PROD_FOLDER/... anpassen)" >&2
+        echo "Danach den Stack neu starten." >&2
+        echo "===============================================================================" >&2
+        exit 1
+    fi
+    [ -n "$stray" ] && echo "Hinweis: Im EDI-Laufwerk liegen neben $PROD_FOLDER/ und $ARCHIVE_FOLDER/ weitere Einträge: $(echo $stray)"
+    mkdir -p "$EDI_DIR" "$ARCHIVE_DIR"
+    chown www-data:www-data "$EDI_DIR" "$ARCHIVE_DIR" || true
 }
 
 wait_for_db() {
@@ -110,6 +178,7 @@ wait_for_db() {
 # "init-db": läuft einmalig nach dem Start der Datenbank, vor web/worker/scheduler
 # ---------------------------------------------------------------------------------------------
 init_db() {
+    prepare_edi_dirs
     wait_for_db
     echo "Führe Datenbank-Migrationen aus ..."
     php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
@@ -128,7 +197,7 @@ case "$1" in
         check_edi_dir
         wait_for_db
         chown -R www-data:www-data var
-        chown www-data:www-data "$EDI_DIR" || true
+        chown www-data:www-data "$EDI_DIR" "$ARCHIVE_DIR" 2>/dev/null || true
         ;;
     php)
         # Worker / Scheduler: Migrationen hat init-db bereits ausgeführt (depends_on in docker-compose.yml).

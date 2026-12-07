@@ -2,14 +2,27 @@
 
 namespace App\Twig;
 
+use App\Service\DiskUsage;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
+use Twig\TwigFunction;
 
 /**
  * Darstellungshilfen fürs Frontend.
  */
 final class AppExtension extends AbstractExtension
 {
+    public function __construct(private readonly DiskUsage $diskUsage)
+    {
+    }
+
+    public function getFunctions(): array
+    {
+        return [
+            new TwigFunction('disk_usage', $this->diskUsage->volumes(...)),
+        ];
+    }
+
     public function getFilters(): array
     {
         return [

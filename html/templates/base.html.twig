@@ -26,6 +26,21 @@
             {% if is_granted('ROLE_ADMIN') %}<li><a href="{{ path('user_index') }}" class="{{ route starts with 'user_' ? 'active' }}"><i class="bi bi-people"></i> Benutzer</a></li>{% endif %}
         </ul>
         {% if app.user %}
+            {% set disks = disk_usage() %}
+            {% if disks is not empty %}<div class="app-disks">{% endif %}
+            {% for disk in disks %}
+                <div class="app-disk app-disk-{{ disk.level }}" title="{{ disk.path }}: {{ disk.used|filesize }} belegt, {{ disk.free|filesize }} frei von {{ disk.total|filesize }}">
+                    <div class="app-disk-head">
+                        <span><i class="bi bi-device-hdd"></i> {{ disk.label }}</span>
+                        <span>{{ disk.percent }} %</span>
+                    </div>
+                    <div class="app-disk-bar" role="progressbar" aria-label="Belegung {{ disk.label }}" aria-valuenow="{{ disk.percent }}" aria-valuemin="0" aria-valuemax="100">
+                        <div style="width: {{ disk.percent }}%"></div>
+                    </div>
+                    <small>{{ disk.free|filesize }} frei von {{ disk.total|filesize }}</small>
+                </div>
+            {% endfor %}
+            {% if disks is not empty %}</div>{% endif %}
             <div class="app-sidebar-footer d-flex align-items-center gap-2">
                 <span class="app-avatar">{{ app.user.userIdentifier|slice(0, 2) }}</span>
                 <span class="text-truncate flex-grow-1">{{ app.user.userIdentifier }}<small class="d-block opacity-75">{{ is_granted('ROLE_ADMIN') ? 'Administrator' : 'Benutzer' }}</small></span>

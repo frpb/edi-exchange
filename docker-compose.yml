@@ -10,10 +10,15 @@
 #
 # Optionale Umgebungsvariablen (in Portainer unter "Environment variables"):
 #   EDI_DATA_PATH   Host-Pfad des EDI-Laufwerks          (Standard: /mnt/edi, wird bei Bedarf angelegt)
+#                   Darin: prod/ (Produktivdaten der Verbindungen) und archiv/ (monatliche tar.gz-Archive)
+#   EDI_PROD_FOLDER     Name des Ordners für die Produktivdaten im EDI-Laufwerk  (Standard: prod)
+#   EDI_ARCHIVE_FOLDER  Name des Ordners für die Archive im EDI-Laufwerk         (Standard: archiv)
 #   HTTP_PORT       Port der Weboberfläche               (Standard: 8470)
 #   ADMIN_PASSWORD  Start-Passwort des ersten Admins statt des erzeugten (danach in der Oberfläche änderbar)
 #   EDI_KEY         bestehenden Verschlüsselungsschlüssel übernehmen (nur beim allerersten Start)
 #   EDI_DATA_MARKER Datei, die im EDI-Laufwerk liegen muss, z. B. .edi-volume
+#   EDI_SAVE_ARCHIVE_DAYS  save-Dateien älter als X Tage monatlich archivieren (Standard: 30, 0 = aus)
+#   EDI_LOG_RETENTION_DAYS Protokoll in der DB nach X Tagen löschen, nur wenn schon archiviert (Standard: 90)
 
 name: edi-sftp
 
@@ -27,7 +32,14 @@ x-app: &app
     APP_ENV: prod
     APP_DEBUG: "0"
     MESSENGER_TRANSPORT_DSN: doctrine://default?auto_setup=0
-    EDI_DATA_DIR: /data/edi
+    EDI_MOUNT_DIR: /data/edi
+    # Ordnernamen im EDI-Laufwerk, per EDI_PROD_FOLDER / EDI_ARCHIVE_FOLDER änderbar
+    EDI_PROD_FOLDER: ${EDI_PROD_FOLDER:-prod}
+    EDI_ARCHIVE_FOLDER: ${EDI_ARCHIVE_FOLDER:-archiv}
+    EDI_DATA_DIR: /data/edi/${EDI_PROD_FOLDER:-prod}
+    EDI_ARCHIVE_DIR: /data/edi/${EDI_ARCHIVE_FOLDER:-archiv}
+    EDI_SAVE_ARCHIVE_DAYS: ${EDI_SAVE_ARCHIVE_DAYS:-30}
+    EDI_LOG_RETENTION_DAYS: ${EDI_LOG_RETENTION_DAYS:-90}
     EDI_DATA_MARKER: ${EDI_DATA_MARKER:-}
     ADMIN_USER: admin
     ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
@@ -72,6 +84,8 @@ services:
     environment: *app-env
     volumes:
       - secrets:/secrets
+      # legt im EDI-Laufwerk die Ordner prod/ und archiv/ an
+      - ${EDI_DATA_PATH:-/mnt/edi}:/data/edi
     depends_on:
       database:
         condition: service_healthy

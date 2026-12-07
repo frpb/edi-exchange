@@ -49,6 +49,7 @@ class RoleAccessTest extends WebTestCase
         self::assertCount(0, $crawler->filter('a[href="/connections/new"]'));
         self::assertCount(0, $crawler->filter('a[href="/connections/'.$id.'/edit"]'));
         self::assertCount(0, $crawler->filter('a[href="/users"]'));
+        self::assertCount(1, $crawler->filter('.app-disks .app-disk-bar'));
         self::assertCount(1, $crawler->filter('form[action="/connections/'.$id.'/toggle"]'));
         $token = $crawler->filter('form[action="/connections/'.$id.'/toggle"] input[name=_token]')->attr('value');
 

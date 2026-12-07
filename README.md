@@ -9,12 +9,15 @@ Symfony Scheduler und Messenger holen die Daten regelmäßig ab bzw. liefern sie
 ## Funktionsweise
 
 ```
-EDI_DATA_DIR/                       (Docker: ./data/edi auf dem Host)
-└── partner-mueller/                <- Root-Verzeichnis der Verbindung
-    ├── in/                         <- eingehend: hier landen geladene Dateien zur Weiterverarbeitung
-    │   └── save/                   <- Archivkopie jeder erfolgreich geladenen Datei
-    └── out/                        <- ausgehend: hier abgelegte Dateien werden hochgeladen
-        └── save/                   <- nach erfolgreichem Upload hierher verschoben
+EDI-Laufwerk (Host: /mnt/edi, im Container /data/edi)
+├── prod/                           <- EDI_DATA_DIR: Produktivdaten
+│   └── partner-mueller/            <- Root-Verzeichnis der Verbindung
+│       ├── in/                     <- eingehend: hier landen geladene Dateien zur Weiterverarbeitung
+│       │   └── save/               <- Kopie jeder erfolgreich geladenen Datei
+│       └── out/                    <- ausgehend: hier abgelegte Dateien werden hochgeladen
+│           └── save/               <- nach erfolgreichem Upload hierher verschoben
+└── archiv/                         <- EDI_ARCHIVE_DIR: monatliche Archive der save-Ordner
+    └── edi-save_2026-10-01_bis_2026-10-31.tar.gz
 ```
 
 **Eingehend (Download)**
@@ -149,9 +152,62 @@ docker exec -it edi-web php bin/console app:user:mfa-reset admin      # MFA für
 
 ### EDI-Laufwerk
 
-Die Root-Verzeichnisse aller EDI-Verbindungen liegen auf dem Host unter **`/mnt/edi`** und werden in den
-Containern als `/data/edi` eingebunden. Am einfachsten hängst du dein Extra-Laufwerk dort ein
-(z. B. über `/etc/fstab`). Ist es nicht eingehängt, legt Docker den Ordner `/mnt/edi` leer an.
+Das EDI-Laufwerk liegt auf dem Host unter **`/mnt/edi`** und wird in den Containern als `/data/edi`
+eingebunden. Am einfachsten hängst du dein Extra-Laufwerk dort ein (z. B. über `/etc/fstab`).
+Ist es nicht eingehängt, legt Docker den Ordner `/mnt/edi` leer an.
+
+Darin gibt es zwei Bereiche, die `init-db` beim Start anlegt:
+
+- **`prod/`** – Produktivdaten: die Root-Verzeichnisse aller Verbindungen (z. B. `/mnt/edi/prod/partner-mueller/in`)
+- **`archiv/`** – monatliche tar.gz-Archive der `save`-Ordner (siehe *Archivierung*)
+
+Die Ordnernamen lassen sich mit `EDI_PROD_FOLDER` und `EDI_ARCHIVE_FOLDER` übersteuern (z. B. `daten` und
+`sicherung`). Erlaubt sind einfache Ordnernamen ohne `/`, beide müssen verschieden sein. Werden die Namen bei
+bestehenden Daten geändert, die Ordner vorher auf dem Host umbenennen und Pfade in anderen Systemen anpassen,
+sonst bricht `init-db` mit einer Anleitung ab.
+
+**Umstieg von der alten Struktur** (Verbindungsordner direkt in `/mnt/edi`): `init-db` erkennt das und bricht mit
+einer Anleitung ab, statt Daten selbst zu verschieben, denn andere Systeme (z. B. das ERP) greifen evtl. auf diese
+Pfade zu. Einmalig auf dem Host verschieben, Pfade in anderen Systemen anpassen und den Stack neu starten:
+
+```bash
+cd /mnt/edi && mkdir -p prod && mv partner-mueller partner-meier prod/
+```
+
+Links im Menü zeigt ein Balken die Belegung des EDI-Laufwerks mit dem freien Speicher (grün, ab 80 % gelb,
+ab 90 % rot). Liegen `prod/` und `archiv/` auf verschiedenen Laufwerken, gibt es je einen Balken.
+
+### Archivierung der save-Ordner
+
+Einmal im Monat (beim ersten Scheduler-Lauf des Monats, 02:30 Uhr) werden alle Dateien aus den lokalen
+`save`-Ordnern, die älter als 30 Tage sind, in **ein** Archiv gepackt:
+
+- Ablage: `archiv/edi-save_<ältestes Datum>_bis_<neuestes Datum>.tar.gz`
+- Inhalt: alle Verbindungen mit der originalen Ordnerstruktur (`partner-mueller/in/save/…`), auch Ordner von
+  inzwischen gelöschten Verbindungen
+- Zusätzlich `protokoll/<root>.csv` je Verbindung: das Übertragungsprotokoll seit dem letzten Archiv
+  (Semikolon-getrennt, lässt sich direkt in Excel öffnen). Jeder Eintrag landet genau einmal in einem Archiv,
+  auch aus Zeiten ohne Dateien.
+- Das Protokoll in der Datenbank wird nach 90 Tagen gelöscht (`EDI_LOG_RETENTION_DAYS`), aber **nur, wenn es schon
+  in einem Archiv steckt**. Die Archive selbst werden nie automatisch gelöscht.
+- Die Originale werden erst gelöscht, nachdem das Archiv vollständig geschrieben und geprüft wurde.
+- Ausgelegt für sehr viele Dateien: Dateilisten werden gestreamt (getestet mit 300.000 Dateien bei 64 MB
+  Speicherlimit, ca. 1,5 Minuten). Vor dem Packen wird geprüft, ob genug Platz im Archiv-Ordner ist.
+- Bei jeder Verbindung erscheint ein Protokolleintrag mit der Anzahl archivierter Dateien.
+- **Fehler** (z. B. zu wenig Speicherplatz, Archiv-Ordner nicht beschreibbar): Es wird nichts gelöscht, bei den
+  betroffenen Verbindungen erscheint ein Eintrag mit Status „Fehler“ im Protokoll (zählt auch im Dashboard unter
+  „Fehler (24 h)“). Der Scheduler versucht es dann jeden Tag um 02:30 erneut, bis es klappt. Nach dem Freiräumen
+  kannst du es auch sofort von Hand anstoßen (siehe unten).
+
+Von Hand (z. B. zum Ausprobieren):
+
+```bash
+docker exec -it -u www-data edi-worker php bin/console app:save:archive --dry-run   # nur anzeigen
+docker exec -it -u www-data edi-worker php bin/console app:save:archive             # jetzt archivieren
+docker exec -it -u www-data edi-worker php bin/console app:save:archive --days=60   # andere Frist
+```
+
+Archiv ansehen bzw. entpacken: `tar -tzf datei.tar.gz` bzw. `tar -xzf datei.tar.gz -C /ziel`.
 
 ### Optionale Einstellungen
 
@@ -159,11 +215,15 @@ Alles hat sinnvolle Standardwerte. Wer etwas ändern will, setzt in Portainer un
 
 | Variable          | Bedeutung                                                         | Standard   |
 |-------------------|-------------------------------------------------------------------|------------|
-| `EDI_DATA_PATH`   | Host-Pfad des EDI-Laufwerks                                       | `/mnt/edi` |
+| `EDI_DATA_PATH`   | Host-Pfad des EDI-Laufwerks (darin `prod/` und `archiv/`)         | `/mnt/edi` |
 | `HTTP_PORT`       | Port der Weboberfläche                                            | `8470`     |
 | `ADMIN_PASSWORD`  | Start-Passwort des ersten Admins (nur beim 1. Start)              | zufällig   |
 | `EDI_KEY`         | bestehenden `EDI_ENCRYPTION_KEY` übernehmen (nur beim 1. Start)   | zufällig   |
 | `EDI_DATA_MARKER` | Datei, die im Laufwerk liegen muss (z. B. `.edi-volume`), sonst starten die Container nicht | – |
+| `EDI_PROD_FOLDER` | Ordnername der Produktivdaten im EDI-Laufwerk                     | `prod`     |
+| `EDI_ARCHIVE_FOLDER` | Ordnername der Archive im EDI-Laufwerk                         | `archiv`   |
+| `EDI_SAVE_ARCHIVE_DAYS` | save-Dateien älter als X Tage monatlich archivieren (0 = aus) | `30` |
+| `EDI_LOG_RETENTION_DAYS` | Protokoll in der DB nach X Tagen löschen (nur bereits archivierte Einträge) | `90` |
 
 ### Test-SFTP-Server
 
@@ -229,10 +289,13 @@ EDI_TEST_SFTP=127.0.0.1:2222:edi:edi php bin/phpunit
 
 | Variable                 | Bedeutung                                                          |
 |--------------------------|--------------------------------------------------------------------|
-| `EDI_DATA_DIR`           | Basisverzeichnis für alle Root-Verzeichnisse                       |
+| `EDI_DATA_DIR`           | Basisverzeichnis für alle Root-Verzeichnisse (Docker: `/data/edi/prod`) |
+| `EDI_ARCHIVE_DIR`        | Ablage der monatlichen save-Archive (Docker: `/data/edi/archiv`)   |
+| `EDI_PROD_FOLDER`, `EDI_ARCHIVE_FOLDER` | nur Docker: Ordnernamen unter `/data/edi`, daraus werden `EDI_DATA_DIR` und `EDI_ARCHIVE_DIR` gebildet (Standard `prod`, `archiv`) |
+| `EDI_SAVE_ARCHIVE_DAYS`  | save-Dateien älter als X Tage archivieren (Standard 30, 0 = aus)   |
 | `EDI_ENCRYPTION_KEY`     | Schlüssel für die Verschlüsselung der Zugangsdaten und MFA-Geheimnisse (nicht ändern, sobald Daten gespeichert sind) |
 | `EDI_MIN_FILE_AGE`       | Mindestalter ausgehender Dateien in Sekunden (Standard 5)          |
-| `EDI_LOG_RETENTION_DAYS` | Übertragungsprotokoll nach X Tagen löschen (Standard 90, 0 = nie)  |
+| `EDI_LOG_RETENTION_DAYS` | Übertragungsprotokoll in der DB nach X Tagen löschen (Standard 90, 0 = nie); nur bereits archivierte Einträge |
 | `ADMIN_USER`, `ADMIN_PASSWORD_HASH` | Name und Passwort-Hash des ersten Admins (nur solange noch kein Benutzer existiert) |
 | `LOCK_DSN`               | Lock-Store; in Docker PostgreSQL-Advisory-Locks                    |
 

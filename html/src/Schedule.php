@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Message\ArchiveSaveFiles;
 use App\Message\DispatchDueConnections;
 use App\Message\PurgeTransferLogs;
 use Symfony\Component\Scheduler\Attribute\AsSchedule;
@@ -32,6 +33,9 @@ class Schedule implements ScheduleProviderInterface
             ->processOnlyLastMissedRun(true)
             ->add(RecurringMessage::every('1 minute', new DispatchDueConnections()))
             ->add(RecurringMessage::every('1 day', new PurgeTransferLogs(), from: new \DateTimeImmutable('03:00')))
+            // save-Ordner archivieren: täglich geprüft, ausgeführt wird nur beim ersten Lauf im Monat.
+            // Läuft bewusst im Scheduler-Prozess (nicht im Worker), damit laufende Übertragungen nicht warten müssen.
+            ->add(RecurringMessage::every('1 day', new ArchiveSaveFiles(), from: new \DateTimeImmutable('02:30')))
         ;
     }
 }
