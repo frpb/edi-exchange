@@ -6,6 +6,9 @@ Symfony-7.4-Anwendung zur Verwaltung von EDI-Partnern mit SFTP-Zugang.
 Über eine Weboberfläche werden Verbindungen mit ein- und ausgehenden Verzeichnissen gepflegt;
 Symfony Scheduler und Messenger holen die Daten regelmäßig ab bzw. liefern sie aus.
 
+Ideal für den Austausch von Fortras100 Dateien im Logistik Bereich.
+
+
 ## Funktionsweise
 
 ```
